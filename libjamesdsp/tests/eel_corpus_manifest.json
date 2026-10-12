@@ -31,13 +31,15 @@
       "path": "libjamesdsp/subtree/Main/CLI/hpfloat.eel",
       "expected_compile": "fail",
       "expected_error": "native parser returned -3",
-      "role": "CLI bundled example"
+      "role": "CLI bundled example",
+      "expected_parser_result": -3
     },
     {
       "path": "src/subprojects/EELEditor/src/definitions/demo.eel",
       "expected_compile": "fail",
       "expected_error": "native compiler rejects unsupported procedure syntax",
-      "role": "editor demo fixture"
+      "role": "editor demo fixture",
+      "expected_parser_result": -1
     }
   ],
   "excluded": [

@@ -140,3 +140,14 @@ This milestone links one interpreter and exercises the shared runtime through
 the Linux archive. The application still uses its legacy wrapper. Queued host
 loading, ASRC/format transactions, UI snapshots, owned editor completions,
 full application builds, backend execution and listening remain separate gates.
+
+Corpus review corrections: `--skip-missing-external` skips only absent external
+fixtures; available external fixtures execute. `--results NEW_PATH` preserves
+each script's command, actual exit, parser result, stdout/stderr and selected/
+skipped identities. Qualification compares actual identities and counts with
+the inventory. Expected rejects require the declared parser code (-3/-1),
+SIGABRT and the existing harness's exact load assertion; sanitizer reports,
+timeouts and unrelated failures fail the gate. This is a bounded qualification
+of the current assert-based native harness, not a portable reject-status API.
+The native corpus manifest adds parser-result metadata; EEL fixture bytes and
+the shared compatibility corpus are unchanged.

@@ -8,6 +8,15 @@ from unittest.mock import patch
 import qualify_shared_runtime_import as runner
 
 class Qualification(unittest.TestCase):
+    def test_observed_corpus_must_match_selected_identity_count_and_skips(self):
+        records=[{'path':'local.eel'},{'path':'../../external/present.eel'}]
+        missing=['../../external/missing.eel']
+        valid={'status':'pass','executed':2,'results':[{'path':r['path'],'status':'pass'} for r in records],'skipped':missing}
+        self.assertEqual(runner.check_corpus_execution(valid,records,missing),[r['path'] for r in records])
+        for changes in [{'executed':3},{'results':valid['results'][:1]}, {'skipped':[]},{'status':'fail'}, {'results':[{'path':r['path'],'status':'fail'} for r in records]}]:
+            with self.subTest(changes=changes),self.assertRaises(ValueError):
+                runner.check_corpus_execution({**valid,**changes},records,missing)
+
     def test_modes_preserve_fatal_sanitizers_and_fp_order(self):
         for mode in ['Debug','Release']:
             for hooks in [False,True]:

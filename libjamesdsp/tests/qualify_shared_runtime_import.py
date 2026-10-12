@@ -48,6 +48,16 @@ def corpus_inventory(root):
     return records,missing
 
 
+def check_corpus_execution(observed, records, missing):
+    executed=[r['path'] for r in observed['results']]
+    if (observed['status']!='pass' or any(r['status']!='pass' for r in observed['results'])
+            or executed!=[r['path'] for r in records] or observed['executed']!=len(executed)):
+        raise ValueError('corpus execution does not match selected inventory')
+    if sorted(observed['skipped'])!=sorted(missing):
+        raise ValueError('corpus skipped identities do not match missing inventory')
+    return executed
+
+
 def check_flags(build,hooks=False):
     text=(build/'Makefile').read_text()
     flags=next(line for line in text.splitlines() if line.startswith('CFLAGS '))
@@ -112,9 +122,13 @@ def qualify(source_repo: Path, output: Path) -> int:
                     if target=='liveprog_runtime_test':
                         # Existing runner owns the per-script120s timeout and expected rejects.
                         args=['python3',ROOT/'libjamesdsp/tests/run_eel_corpus.py',ROOT/'libjamesdsp/tests/eel_corpus_manifest.json',test/target,'--inventory',output/'corpus-inventory.json']
-                        if missing:args+=['--skip-external']
+                        if missing:args+=['--skip-missing-external']
+                        results_file=output/('corpus-'+mode.lower())/'results.json'
+                        args+=['--results',results_file]
                         run(args,timeout=7200)
-                        summary.setdefault('corpus_runs',[]).append({'mode':mode,'executed':len(records),'status':'pass','missing':missing})
+                        observed=json.loads(results_file.read_text())
+                        executed=check_corpus_execution(observed,records,missing)
+                        summary.setdefault('corpus_runs',[]).append({'mode':mode,'executed':observed['executed'],'paths':executed,'status':'pass','missing':missing,'results_file':str(results_file)})
         summary['full_corpus_conformant']=not missing
         summary['status']='pass'
     except (RuntimeError,ValueError,OSError,subprocess.SubprocessError) as exc:

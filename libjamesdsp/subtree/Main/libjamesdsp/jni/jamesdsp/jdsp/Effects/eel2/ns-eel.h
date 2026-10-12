@@ -97,6 +97,8 @@ NSEEL_CODEHANDLE NSEEL_code_compile(NSEEL_VMCTX ctx, const char *code, int32_t l
 #define NSEEL_CODE_COMPILE_FLAG_COMMONFUNCS_RESET 2 // resets common code functions
 NSEEL_CODEHANDLE NSEEL_code_compile_ex(NSEEL_VMCTX ctx, const char *code, int32_t lineoffs, int32_t flags);
 char *NSEEL_code_getcodeerror(NSEEL_VMCTX ctx);
+/* Copied positive source line, including lineoffs; zero when unavailable. */
+int32_t NSEEL_code_geterror_line(NSEEL_VMCTX ctx);
 int32_t NSEEL_code_geterror_flag(NSEEL_VMCTX ctx);
 void NSEEL_code_execute(NSEEL_CODEHANDLE code);
 void NSEEL_code_free(NSEEL_CODEHANDLE code);

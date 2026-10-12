@@ -111,6 +111,15 @@ class ImportFixture(unittest.TestCase):
         imp.verify_import(self.linux,self.source)
         self.assertEqual((self.linux/DST/'unowned.c').read_bytes(),b'new unowned')
 
+    def test_executable_unowned_files_are_not_imported(self):
+        p=write(self.source,SRC+'/unowned-tool',b'unowned');p.chmod(0o755)
+        self.rev=commit(self.source)
+        p=self.linux/DST/'unowned.c';p.chmod(0o755)
+        self.base=commit(self.linux)
+        self.imported()
+        self.assertFalse((self.linux/DST/'unowned-tool').exists())
+        imp.verify_import(self.linux,self.source)
+
     def test_invalid_source_identities_and_modes(self):
         for rev in [self.rev[:8], 'HEAD', '0'*40]:
             with self.subTest(rev=rev), self.assertRaises(ValueError):

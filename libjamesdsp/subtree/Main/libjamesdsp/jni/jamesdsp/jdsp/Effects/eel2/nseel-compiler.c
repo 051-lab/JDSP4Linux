@@ -25,6 +25,8 @@
 #include <ctype.h>
 #include <float.h>
 #include "eelCommon.h"
+/* Downstream modification: runtime-owned serialization at compiler entry points. */
+#include "compilerGate.h"
 #include "glue_port.h"
 #include <assert.h>
 #include "eel_matrix.h"
@@ -47,6 +49,8 @@ static void lstrcatn(char *o, const char *in, int32_t count)
 		*o = 0;
 	}
 }
+// Diagnostic destinations and source slices may have arbitrary byte alignment.
+#define STB_SPRINTF_NOUNALIGNED
 #define STB_SPRINTF_IMPLEMENTATION
 #include "stb_sprintf.h"
 static void snprintf_append(char *o, int32_t count, const char *format, ...)
@@ -1378,21 +1382,21 @@ static float NSEEL_CGEN_CALL arburgPredictForward(float *blocks, float *start)
 }
 void reverse(float *arr, int32_t start, int32_t end)
 {
-        while (start < end)
-        {
-                float tmp = arr[start];
-                arr[start] = arr[end];
-                arr[end] = tmp;
-                start++;
-                end--;
-        }
+	while (start < end)
+	{
+		float tmp = arr[start];
+		arr[start] = arr[end];
+		arr[end] = tmp;
+		start++;
+		end--;
+	}
 }
 void shift(float *arr, int32_t k, int32_t n)
 {
-        k = k % n;
-        reverse(arr, 0, n - 1);
-        reverse(arr, 0, n - k - 1);
-        reverse(arr, n - k, n - 1);
+	k = k % n;
+	reverse(arr, 0, n - 1);
+	reverse(arr, 0, n - k - 1);
+	reverse(arr, n - k, n - 1);
 }
 float * NSEEL_CGEN_CALL __NSEEL_circshift(float *blocks, float *offptr, float *shiftptr, float *lenptr)
 {
@@ -1646,7 +1650,7 @@ static float NSEEL_CGEN_CALL  eel_mean(float *blocks, float *start, float *lengt
  ---------------------------------------------------------------------------*/
 float kth_smallest(float a[], int n, int k)
 {
-	register int i, j, l, m;
+	register i, j, l, m;
 	register float x;
 
 	l = 0; m = n - 1;
@@ -3118,18 +3122,12 @@ static float NSEEL_CGEN_CALL PolyphaseFilterbankInit(void *opaque, INT_PTR num_p
 	size_t aligned = requiredMemSize / sizeof(float) + 1;
 	int32_t offs1 = (int32_t)(*parms[3] + NSEEL_CLOSEFACTOR);
 	float *indexer = __NSEEL_RAMAlloc(blocks, (uint64_t)offs1);
-	while ((uintptr_t)indexer % _Alignof(WarpedPFB) != 0)
-		indexer = __NSEEL_RAMAlloc(blocks, (uint64_t)++offs1);
-	*parms[3] = (float)offs1;
 	int32_t offs2 = 0;
 	float *indexer2 = 0;
 	if (num_param == 5)
 	{
-		offs2 = offs1 + (int32_t)aligned;
-		indexer2 = __NSEEL_RAMAlloc(blocks, (uint64_t)offs2);
-		while ((uintptr_t)indexer2 % _Alignof(WarpedPFB) != 0)
-			indexer2 = __NSEEL_RAMAlloc(blocks, (uint64_t)++offs2);
-		*parms[4] = (float)offs2;
+		indexer2 = __NSEEL_RAMAlloc(blocks, offs1 + aligned);
+		*parms[4] = offs1 + aligned;
 	}
 	WarpedPFB *pfbPtr = (WarpedPFB*)indexer;
 	WarpedPFB *pfbPtr2 = (WarpedPFB*)indexer2;
@@ -3269,13 +3267,6 @@ static float NSEEL_CGEN_CALL _eel_iirBandSplitterInit(void *opaque, INT_PTR num_
 	uint32_t offs1 = (uint32_t)(*parms[0] + NSEEL_CLOSEFACTOR);
 	float fs = *parms[1];
 	float *tdsbStruct = __NSEEL_RAMAlloc(blocks, (uint64_t)offs1);
-	uint32_t stateOffset = 2;
-	float *state = tdsbStruct + stateOffset;
-	if ((uintptr_t)state % _Alignof(LinkwitzRileyCrossover) != 0)
-	{
-		stateOffset++;
-		state++;
-	}
 	if (num_param > 9)
 		return -1;
 	size_t requireMemSize;
@@ -3337,39 +3328,36 @@ static float NSEEL_CGEN_CALL _eel_iirBandSplitterInit(void *opaque, INT_PTR num_
 		ptr = bps;
 	}
 	tdsbStruct[0] = (float)(num_param - 1);
-	tdsbStruct[1] = (float)stateOffset;
-	memcpy(state, ptr, requireMemSize);
+	memcpy(tdsbStruct + 1, ptr, requireMemSize);
 	free(ptr);
-	return (float)(stateOffset + requireMemSize / sizeof(float));
+	return (float)(1 + requireMemSize / sizeof(float));
 }
 static float NSEEL_CGEN_CALL _eel_iirBandSplitterClearState(float *blocks, float *start)
 {
 	float *tdsbStruct = __NSEEL_RAMAlloc(blocks, (uint64_t)(uint32_t)(*start + NSEEL_CLOSEFACTOR));
 	int32_t bands = (int32_t)(tdsbStruct[0] + NSEEL_CLOSEFACTOR);
-	uint32_t stateOffset = (uint32_t)(tdsbStruct[1] + NSEEL_CLOSEFACTOR);
-	float *state = tdsbStruct + stateOffset;
 	switch (bands)
 	{
 	case 2:
-		LWZRClearStateVariable((LinkwitzRileyCrossover*)state);
+		LWZRClearStateVariable((LinkwitzRileyCrossover*)(tdsbStruct + 1));
 		break;
 	case 3:
-		clearState3BandsCrossover((ThreeBandsCrossover*)state);
+		clearState3BandsCrossover((ThreeBandsCrossover*)(tdsbStruct + 1));
 		break;
 	case 4:
-		clearState4BandsCrossover((FourBandsCrossover*)state);
+		clearState4BandsCrossover((FourBandsCrossover*)(tdsbStruct + 1));
 		break;
 	case 5:
-		clearState5BandsCrossover((FiveBandsCrossover*)state);
+		clearState5BandsCrossover((FiveBandsCrossover*)(tdsbStruct + 1));
 		break;
 	case 6:
-		clearState6BandsCrossover((SixBandsCrossover*)state);
+		clearState6BandsCrossover((SixBandsCrossover*)(tdsbStruct + 1));
 		break;
 	case 7:
-		clearState7BandsCrossover((SevenBandsCrossover*)state);
+		clearState7BandsCrossover((SevenBandsCrossover*)(tdsbStruct + 1));
 		break;
 	case 8:
-		clearState8BandsCrossover((EightBandsCrossover*)state);
+		clearState8BandsCrossover((EightBandsCrossover*)(tdsbStruct + 1));
 		break;
 	}
 	return 1;
@@ -3379,31 +3367,29 @@ static float NSEEL_CGEN_CALL _eel_iirBandSplitterProcess(void *opaque, INT_PTR n
 	compileContext *c = (compileContext*)opaque;
 	float *tdsbStruct = __NSEEL_RAMAlloc(c->ram_state, (uint32_t)(*parms[0] + NSEEL_CLOSEFACTOR));
 	int32_t bands = (int32_t)(tdsbStruct[0] + NSEEL_CLOSEFACTOR);
-	uint32_t stateOffset = (uint32_t)(tdsbStruct[1] + NSEEL_CLOSEFACTOR);
-	float *state = tdsbStruct + stateOffset;
 	double out[8];
 	switch (bands)
 	{
 	case 2:
-		LWZRProcessSample((LinkwitzRileyCrossover*)state, *parms[1], &out[0], &out[1]);
+		LWZRProcessSample((LinkwitzRileyCrossover*)(tdsbStruct + 1), *parms[1], &out[0], &out[1]);
 		*parms[2] = (float)out[0];
 		*parms[3] = (float)-out[1];
 		break;
 	case 3:
-		process3BandsCrossover((ThreeBandsCrossover*)state, *parms[1], &out[0], &out[1], &out[2]);
+		process3BandsCrossover((ThreeBandsCrossover*)(tdsbStruct + 1), *parms[1], &out[0], &out[1], &out[2]);
 		*parms[2] = (float)out[0];
 		*parms[3] = (float)-out[1];
 		*parms[4] = (float)out[2];
 		break;
 	case 4:
-		process4BandsCrossover((FourBandsCrossover*)state, *parms[1], &out[0], &out[1], &out[2], &out[3]);
+		process4BandsCrossover((FourBandsCrossover*)(tdsbStruct + 1), *parms[1], &out[0], &out[1], &out[2], &out[3]);
 		*parms[2] = (float)out[0];
 		*parms[3] = (float)-out[1];
 		*parms[4] = (float)out[2];
 		*parms[5] = (float)-out[3];
 		break;
 	case 5:
-		process5BandsCrossover((FiveBandsCrossover*)state, *parms[1], &out[0], &out[1], &out[2], &out[3], &out[4]);
+		process5BandsCrossover((FiveBandsCrossover*)(tdsbStruct + 1), *parms[1], &out[0], &out[1], &out[2], &out[3], &out[4]);
 		*parms[2] = (float)out[0];
 		*parms[3] = (float)-out[1];
 		*parms[4] = (float)out[2];
@@ -3411,7 +3397,7 @@ static float NSEEL_CGEN_CALL _eel_iirBandSplitterProcess(void *opaque, INT_PTR n
 		*parms[6] = (float)out[4];
 		break;
 	case 6:
-		process6BandsCrossover((SixBandsCrossover*)state, *parms[1], &out[0], &out[1], &out[2], &out[3], &out[4], &out[5]);
+		process6BandsCrossover((SixBandsCrossover*)(tdsbStruct + 1), *parms[1], &out[0], &out[1], &out[2], &out[3], &out[4], &out[5]);
 		*parms[2] = (float)out[0];
 		*parms[3] = (float)-out[1];
 		*parms[4] = (float)out[2];
@@ -3420,7 +3406,7 @@ static float NSEEL_CGEN_CALL _eel_iirBandSplitterProcess(void *opaque, INT_PTR n
 		*parms[7] = (float)-out[5];
 		break;
 	case 7:
-		process7BandsCrossover((SevenBandsCrossover*)state, *parms[1], &out[0], &out[1], &out[2], &out[3], &out[4], &out[5], &out[6]);
+		process7BandsCrossover((SevenBandsCrossover*)(tdsbStruct + 1), *parms[1], &out[0], &out[1], &out[2], &out[3], &out[4], &out[5], &out[6]);
 		*parms[2] = (float)out[0];
 		*parms[3] = (float)-out[1];
 		*parms[4] = (float)out[2];
@@ -3430,7 +3416,7 @@ static float NSEEL_CGEN_CALL _eel_iirBandSplitterProcess(void *opaque, INT_PTR n
 		*parms[8] = (float)out[6];
 		break;
 	case 8:
-		process8BandsCrossover((EightBandsCrossover*)state, *parms[1], &out[0], &out[1], &out[2], &out[3], &out[4], &out[5], &out[6], &out[7]);
+		process8BandsCrossover((EightBandsCrossover*)(tdsbStruct + 1), *parms[1], &out[0], &out[1], &out[2], &out[3], &out[4], &out[5], &out[6], &out[7]);
 		*parms[2] = (float)out[0];
 		*parms[3] = (float)-out[1];
 		*parms[4] = (float)out[2];
@@ -3873,7 +3859,7 @@ static float NSEEL_CGEN_CALL _eel_flacDecodeFile(void *opaque, INT_PTR num_param
 	float *blocks = c->ram_state;
 	const char *filename = (const char*)GetStringForIndex(c->region_context, *parms[0], 0);
 	uint32_t channels, fs;
-	drflac_uintptr frameCount;
+	uint64_t frameCount;
 	float *signal = drflac_open_file_and_read_pcm_frames_f32(filename, &channels, &fs, &frameCount, 0);
 	float targetFs = *parms[2];
 	if (targetFs > FLT_EPSILON)
@@ -3935,7 +3921,7 @@ static float NSEEL_CGEN_CALL _eel_flacDecodeMemory(void *opaque, INT_PTR num_par
 	size_t actualSize;
 	unsigned char *memoryBlk = base64_decode((const unsigned char*)base64String, strlen(base64String), &actualSize);
 	uint32_t channels, fs;
-	drflac_uintptr frameCount;
+	uint64_t frameCount;
 	float *signal = drflac_open_memory_and_read_pcm_frames_f32(memoryBlk, actualSize, &channels, &fs, &frameCount, 0);
 	float targetFs = *parms[2];
 	if (targetFs > FLT_EPSILON)
@@ -5740,7 +5726,7 @@ start_over: // when an opcode changed substantially in optimization, goto here t
 					case FN_SHL:      RESTART_DIRECTVALUE(((int32_t)op->parms.parms[0]->parms.dv.directValue) << ((int32_t)op->parms.parms[1]->parms.dv.directValue));
 					case FN_SHR:      RESTART_DIRECTVALUE(((int32_t)op->parms.parms[0]->parms.dv.directValue) >> ((int32_t)op->parms.parms[1]->parms.dv.directValue));
 					case FN_POW:      RESTART_DIRECTVALUE(powf(op->parms.parms[0]->parms.dv.directValue, op->parms.parms[1]->parms.dv.directValue));
-					case FN_DIVIDE:   RESTART_DIRECTVALUE(EEL_BC_SAFE_DIVIDE(op->parms.parms[0]->parms.dv.directValue, op->parms.parms[1]->parms.dv.directValue));
+					case FN_DIVIDE:   RESTART_DIRECTVALUE(op->parms.parms[0]->parms.dv.directValue / op->parms.parms[1]->parms.dv.directValue);
 					case FN_MULTIPLY: RESTART_DIRECTVALUE(op->parms.parms[0]->parms.dv.directValue * op->parms.parms[1]->parms.dv.directValue);
 					case FN_ADD:      RESTART_DIRECTVALUE(op->parms.parms[0]->parms.dv.directValue + op->parms.parms[1]->parms.dv.directValue);
 					case FN_SUB:      RESTART_DIRECTVALUE(op->parms.parms[0]->parms.dv.directValue - op->parms.parms[1]->parms.dv.directValue);
@@ -7282,7 +7268,7 @@ typedef struct topLevelCodeSegmentRec {
 	int32_t codesz;
 	int32_t tmptable_use;
 } topLevelCodeSegmentRec;
-NSEEL_CODEHANDLE NSEEL_code_compile_ex(NSEEL_VMCTX _ctx, const char *_expression, int32_t lineoffs, int32_t compile_flags)
+static NSEEL_CODEHANDLE NSEEL_code_compile_ex_impl(NSEEL_VMCTX _ctx, const char *_expression, int32_t lineoffs, int32_t compile_flags)
 {
 	compileContext *ctx = (compileContext*)_ctx;
 	const char *endptr;
@@ -7295,6 +7281,7 @@ NSEEL_CODEHANDLE NSEEL_code_compile_ex(NSEEL_VMCTX _ctx, const char *_expression
 	void *curtabptr = NULL;
 	int32_t had_err = 0;
 	if (!ctx) return 0;
+	ctx->last_error_line = 0;
 	ctx->directValueCache = 0;
 	ctx->gotEndOfInput = 0;
 	if (compile_flags & NSEEL_CODE_COMPILE_FLAG_COMMONFUNCS_RESET)
@@ -7620,10 +7607,12 @@ NSEEL_CODEHANDLE NSEEL_code_compile_ex(NSEEL_VMCTX _ctx, const char *_expression
 					else byteoffs = (int32_t)(_expression_end - _expression);
 				}
 				if (byteoffs < 0) byteoffs = 0;
-				linenumber = findLineNumber(_expression, byteoffs) + 1;
+				int64_t diagnosticLine = (int64_t)findLineNumber(_expression, byteoffs) + 1 + (int64_t)lineoffs;
+				ctx->last_error_line = diagnosticLine > 0 && diagnosticLine <= INT32_MAX ? (int32_t)diagnosticLine : 0;
+				linenumber = ctx->last_error_line;
 				if (ctx->gotEndOfInput & 4)
 				{
-					stbsp_snprintf(ctx->last_error_string, sizeof(ctx->last_error_string), "%d: %smissing ) or ]", linenumber + lineoffs, cur_err);
+					stbsp_snprintf(ctx->last_error_string, sizeof(ctx->last_error_string), "%d: %smissing ) or ]", linenumber, cur_err);
 				}
 				else
 				{
@@ -7643,11 +7632,11 @@ NSEEL_CODEHANDLE NSEEL_code_compile_ex(NSEEL_VMCTX _ctx, const char *_expression
 					if (right_amt_nospace < 1) right_amt_nospace = 1;
 					// display left_amt >>>> right_amt_nospace
 					if (left_amt_nospace > 0)
-						stbsp_snprintf(ctx->last_error_string, sizeof(ctx->last_error_string), "%d: %s'%.*s <!> %.*s'", linenumber + lineoffs, cur_err,
+						stbsp_snprintf(ctx->last_error_string, sizeof(ctx->last_error_string), "%d: %s'%.*s <!> %.*s'", linenumber, cur_err,
 							left_amt_nospace, p - left_amt_nospace,
 							right_amt_nospace, p);
 					else
-						stbsp_snprintf(ctx->last_error_string, sizeof(ctx->last_error_string), "%d: %s'%.*s'", linenumber + lineoffs, cur_err, right_amt_nospace, p);
+						stbsp_snprintf(ctx->last_error_string, sizeof(ctx->last_error_string), "%d: %s'%.*s'", linenumber, cur_err, right_amt_nospace, p);
 				}
 			}
 			startpts = NULL;
@@ -7773,6 +7762,14 @@ NSEEL_CODEHANDLE NSEEL_code_compile_ex(NSEEL_VMCTX _ctx, const char *_expression
 	return (NSEEL_CODEHANDLE)handle;
 }
 //------------------------------------------------------------------------------
+NSEEL_CODEHANDLE NSEEL_code_compile_ex(NSEEL_VMCTX ctx,const char *expression,int32_t lineoffs,int32_t flags)
+{
+    JDSPCompilerGateEnter();
+    NSEEL_CODEHANDLE result=NSEEL_code_compile_ex_impl(ctx,expression,lineoffs,flags);
+    JDSPCompilerGateLeave();
+    return result;
+}
+
 void NSEEL_code_execute(NSEEL_CODEHANDLE code)
 {
 	codeHandleType *h = (codeHandleType *)code;
@@ -7786,6 +7783,9 @@ int32_t NSEEL_code_geterror_flag(NSEEL_VMCTX ctx)
 	if (c) return (c->gotEndOfInput ? 1 : 0);
 	return 0;
 }
+int32_t NSEEL_code_geterror_line(NSEEL_VMCTX ctx)
+{ return ctx ? ((compileContext*)ctx)->last_error_line : 0; }
+
 char *NSEEL_code_getcodeerror(NSEEL_VMCTX ctx)
 {
 	compileContext *c = (compileContext*)ctx;
@@ -7793,7 +7793,7 @@ char *NSEEL_code_getcodeerror(NSEEL_VMCTX ctx)
 	return 0;
 }
 //------------------------------------------------------------------------------
-void NSEEL_code_free(NSEEL_CODEHANDLE code)
+static void NSEEL_code_free_impl(NSEEL_CODEHANDLE code)
 {
 	codeHandleType *h = (codeHandleType *)code;
 	if (h != NULL)
@@ -7808,6 +7808,13 @@ void NSEEL_code_free(NSEEL_CODEHANDLE code)
 	}
 }
 //------------------------------------------------------------------------------
+void NSEEL_code_free(NSEEL_CODEHANDLE code)
+{
+    JDSPCompilerGateEnter();
+    NSEEL_code_free_impl(code);
+    JDSPCompilerGateLeave();
+}
+
 void NSEEL_VM_freevars(NSEEL_VMCTX _ctx)
 {
 	if (_ctx)
@@ -8018,8 +8025,6 @@ float *nseel_int_register_var(compileContext *ctx, const char *name, int32_t isR
 		}
 		ctx->varTable_numBlocks++;
 		ctx->varTable_Values[wb] = (float *)newCtxDataBlock(sizeof(float)*NSEEL_VARS_PER_BLOCK, 8);
-		/* This block stores char* entries; byte alignment misaligns the table
-		 * on architectures requiring naturally aligned pointer loads. */
 		ctx->varTable_Names[wb] = (char **)newCtxDataBlock(sizeof(char *)*NSEEL_VARS_PER_BLOCK, sizeof(char *));
 		if (ctx->varTable_Values[wb])
 		{
@@ -8037,7 +8042,7 @@ float *nseel_int_register_var(compileContext *ctx, const char *name, int32_t isR
 		char *b;
 		varNameHdr *vh;
 		if (l > NSEEL_MAX_VARIABLE_NAMELEN) l = NSEEL_MAX_VARIABLE_NAMELEN;
-		b = newCtxDataBlock((int32_t)(sizeof(varNameHdr) + l + 1), 1);
+		b = newCtxDataBlock((int32_t)(sizeof(varNameHdr) + l + 1), sizeof(int32_t));
 		if (!b) return NULL; // malloc fail
 		vh = (varNameHdr *)b;
 		vh->refcnt = 1;

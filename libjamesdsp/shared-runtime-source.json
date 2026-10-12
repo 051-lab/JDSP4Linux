@@ -1,0 +1,594 @@
+{
+  "schema_version": 1,
+  "source_repository": "https://github.com/051-lab/JamesDSPManager.git",
+  "source_revision": "2e0d89c94fdfeef14b289420ff80929ebc5e626e",
+  "source_prefix": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects",
+  "destination_prefix": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects",
+  "files": [
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/compilerGate.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/compilerGate.c",
+      "sha256": "1396017feffe655228037ae200f8ede4aba21699d5075901a15924d68f358ce5"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/compilerGate.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/compilerGate.h",
+      "sha256": "243fc29bae8eddb05df6b359b183a2eda897a2cbab48761436bceda8323ac1f8"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/cpthread.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/cpthread.c",
+      "sha256": "62298e50b45ca0d8a713093e0aff7531c657a0af65c221059b2abf53e654b29d"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/cpthread.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/cpthread.h",
+      "sha256": "50bb105658af6cd011593c2ed1fd4c906ff5d1c0abbd6eb51677f2716395e8a3"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/dirent.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/dirent.h",
+      "sha256": "bc9c796c20bd0b04daf4cdf3fdd180a625289a66a71c9cc0aa15159359094e27"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/dr_flac.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/dr_flac.h",
+      "sha256": "42a92848af4665e032e67a48a6ee0a8a577ca5adf4e1ff758d8ab1d8e9abdb71"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/dr_mp3.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/dr_mp3.h",
+      "sha256": "c77cafe10e7f3171bdb41db83e5b06de3a969738c196fc81940356ad9666b9ab"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/dr_wav.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/dr_wav.h",
+      "sha256": "31ca9263a08bd413bb05e0bb4b2abfd443d568b4d2b7555a5ff1e177f726f426"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/eelCommon.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/eelCommon.h",
+      "sha256": "75cfa8f6e6d6a0d22141270f657b42ddad1e343fb4a9163a63fbdeda48dc08e4"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/eel_bytecode_access.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/eel_bytecode_access.h",
+      "sha256": "459dcb023dc0c791873fca8352739cbf7825f65909e983caeff3e3c5fe9d6633"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/eel_matrix.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/eel_matrix.h",
+      "sha256": "9394f568dd5a85945279ef5d211f640b66a9f076118be96e86c607eb1ee1d618"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/fft.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/fft.c",
+      "sha256": "e859a7d3a3e430b787ccc36ee34bb995bf00585cb38b1f1598fd8065cb09e062"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/fft.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/fft.h",
+      "sha256": "70fa438e9536b6bdf8d832a19160c50f0519e5330429d4d54cd28c2ced35a84b"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/glue_port.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/glue_port.h",
+      "sha256": "e9f660e480880e6396b0816c7e69c00813427da44af6f4c511ae276cad9a8872"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/ns-eel-int.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/ns-eel-int.h",
+      "sha256": "492952f39787935299f35074ff963bf91d7fd3264764603304f5552cc73614cb"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/ns-eel.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/ns-eel.h",
+      "sha256": "7b061a057cde05691b644713312fe23e6c7a59ec689c0e9dfc9052c8ebc504b0"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/nseel-compiler.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/nseel-compiler.c",
+      "sha256": "0c17908c41bb3481a8036b1ccb362f83d90bb1f2e421d6b35a91807cc18865fc"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/nseel-ram.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/nseel-ram.c",
+      "sha256": "1a4a4ab73fd00a7e5a3a38b490084b34e319425c0aa441d1d8170ddf54032419"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/FFTConvolver.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/FFTConvolver.c",
+      "sha256": "5cc2ba34322c788cc5ef0d178704583ee3f34febd4aa721dd232e8d9961a34f1"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/FFTConvolver.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/FFTConvolver.h",
+      "sha256": "3dbb9e12b95b4538064fa0686d971e214d82a28a245d9295d1c3dc761bad3415"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/FilterDesign/cos_fib_paraunitary.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/FilterDesign/cos_fib_paraunitary.c",
+      "sha256": "52b8a914dd84291eb1e3818d6491a43cabc271674a560d0b067728ba2bb133a1"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/FilterDesign/eqnerror.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/FilterDesign/eqnerror.c",
+      "sha256": "99a5a905204cae218a3c3d371ccf7063b27a6f7cc4704e40709336b576678404"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/FilterDesign/fdesign.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/FilterDesign/fdesign.h",
+      "sha256": "b72b352cf32baf88a07944a2bb8d6335a6af2ed36ad73cf0d31c34c2edf48b87"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/FilterDesign/firls.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/FilterDesign/firls.c",
+      "sha256": "158f53b82ce0fa0c5449085f0c97d6364f2d6f8858bf64799322291b12ae4b8c"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/FilterDesign/generalFdesign.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/FilterDesign/generalFdesign.c",
+      "sha256": "242f20f08d06f1c2446c7c66e26373060abc2ed2a8992c9114da58d9a16a2d86"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/FilterDesign/polyphaseASRC.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/FilterDesign/polyphaseASRC.c",
+      "sha256": "2315c57665ede0ba96376f1c7a99c20fd9c74d40efc870771f101e9317802dcf"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/FilterDesign/polyphaseASRC.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/FilterDesign/polyphaseASRC.h",
+      "sha256": "526615a19e0032eb1a8ffc191e0ece7bf2ecab4fb85751a9ac7d39e716f0fcc1"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/FilterDesign/polyphaseFilterbank.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/FilterDesign/polyphaseFilterbank.c",
+      "sha256": "0db767139cd792d1c437eb49b79b65453d2df9fb9e88c47f9c80b5e2a0a090e0"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/FilterDesign/polyphaseFilterbank.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/FilterDesign/polyphaseFilterbank.h",
+      "sha256": "58944109e662bcc6e49d0b191355951687d479d1175a87948a37d57ff958d01a"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/atox.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/atox.c",
+      "sha256": "6284817a5ed75bb38f5d47f3858014e78fe5013af22e2e9798bb5457cf931825"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/constant.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/constant.c",
+      "sha256": "8715eb2689b607447d3ef2cf7cd1038ef9e638dc23cb19c4ec202cbc77e25e6a"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/cxaop.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/cxaop.c",
+      "sha256": "f8992acb4c7b26bb8fa4cbb1751518f2a7f19a93d435ee69d306f08003ce13a6"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/cxbasic.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/cxbasic.c",
+      "sha256": "00c75a04615f8d8c8a6d71b37cafe42ac3814dfb275d05aaebdd8f6b4866ca48"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/cxconstant.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/cxconstant.c",
+      "sha256": "b970383a2811d00c345b132d9e17a38c6765dce7ecb405d8750fbfce44108dab"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/cxconvf.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/cxconvf.c",
+      "sha256": "2de0909f5886de520f820ba3f323eca231b6e7d85d0c0d11d152c8ef567c937c"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/cxexp.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/cxexp.c",
+      "sha256": "7f5c2a6ef03dd2885c182e6f11d71a3821aecff33663efdde299282eeba464bb"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/cxhypb.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/cxhypb.c",
+      "sha256": "ffae60c457be0e9594b0092f130abf9fa5361242ad6242b6951861222145c208"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/cxidiv.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/cxidiv.c",
+      "sha256": "5fdccede8687149fd745d3b0815731f12935694ab1ea17f11144feeca14997d2"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/cxpow.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/cxpow.c",
+      "sha256": "8addfe18e56f4743add4b7c0a9e67b80c9d18b45104f914a35462a3a4217ce7d"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/cxprcmp.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/cxprcmp.c",
+      "sha256": "0325dad051334a9e513120c93996492a59cf859f72a47da8409d6369b9668b9f"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/cxpre.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/cxpre.h",
+      "sha256": "1a01e41ecf48979d60c628d29dbfe8f2637a9757a8a8c62a364272b3a9a1879c"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/cxtrig.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/cxtrig.c",
+      "sha256": "596041b4fb50c4096f4a0df500e8003a75b3274140987798aa4a00deedef65ab"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/cxxsrc/read_item.cc",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/cxxsrc/read_item.cc",
+      "sha256": "f6bdc11bf5e19581941520e961a9e125087a11a7367053deaac2ee9e7ad6ea97"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/cxxsrc/xcomplex.cc",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/cxxsrc/xcomplex.cc",
+      "sha256": "605d6c09430515229fcf5df97ad5b0b2590b9c2d4b6bd7ee92788d44e064a6d5"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/cxxsrc/xcomplex.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/cxxsrc/xcomplex.h",
+      "sha256": "d044d4f9e61d3d3fa45222cd34636fa5b5341cd6621289c5bfff63beb8aa488b"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/cxxsrc/xreal.cc",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/cxxsrc/xreal.cc",
+      "sha256": "57cd2e0e469b32bc4cfa0d3b0d3c12429799b9672ef6bb0c47a34be58b582ff0"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/cxxsrc/xreal.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/cxxsrc/xreal.h",
+      "sha256": "956c78cb13922dd7ac8777e79520995e91458abc636d39fdbb20b259a773bc9d"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/doc/hpa.txt",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/doc/hpa.txt",
+      "sha256": "e782d143627785e898e1795f7a027ed5d6635473ca97f2a417162637fe674368"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/doc/xcomplex.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/doc/xcomplex.h",
+      "sha256": "de2d499909c9f71e3126d6d04a5098a0108d0958066940bbb2f1a7664caf7b2f"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/doc/xreal.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/doc/xreal.h",
+      "sha256": "753751aebbfc00f9a95ff611ceeeb740a4f8480bc5a1c9087dd0ef62e5a2693c"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/hpaconf.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/hpaconf.c",
+      "sha256": "5611631bef15cec11db339091b14d65a3b603003c558cc89dcf52e3b62e065c7"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/hpaconf.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/hpaconf.h",
+      "sha256": "6e9ff520ab60d2d58270fbcf1ad06780ebdf0f6cfa25629087d95dafc0c50ab9"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/mp/const07.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/mp/const07.h",
+      "sha256": "bac4019a386bd309517b51777ac3697c025d7b7b67ffe85f089d79b6fbeac5c5"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/mp/const11.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/mp/const11.h",
+      "sha256": "3e3231c84956d9a28bb45bfad3f70fffadcc65777b2d8dbd74b7da9db5dfa3a0"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/mp/const15.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/mp/const15.h",
+      "sha256": "089719a36761f2a2d96e5a0a8009d8a45b2d642f03cfc4e36e6fa53ea6d08044"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/mp/const19.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/mp/const19.h",
+      "sha256": "cd1095053e7272fa1797000cb7a8c9fed71767c72bb7d044b676dfb44dc944dd"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/mp/const23.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/mp/const23.h",
+      "sha256": "8b960f474cbb1225781b007755a71f6fb6bc8f89bc4dc74bdf68ed00be01613a"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/mp/const27.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/mp/const27.h",
+      "sha256": "42912c51b5b18f4a563876fb9fa667dda93e3c7176b97e084075dfcd8076303c"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/mp/const31.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/mp/const31.h",
+      "sha256": "9b7e745f077dfda06120072e3a60707b65fc5f6d1a15fb07f457f11529412c86"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/prcxpr.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/prcxpr.c",
+      "sha256": "1c01d0888efc590e406c6ea153267abfb3694a940021498e5bc216b6d277a0db"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/print.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/print.c",
+      "sha256": "b08220d6bc92fb0769f0b2fa025031b4b2eae095fff38b315c8ebf46e3fe2218"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/prxpr.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/prxpr.c",
+      "sha256": "2249217d35c27d424e85fb5722a4dba7d7390a44a1587e5075d6b0ea4773d68d"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/sfmod.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/sfmod.c",
+      "sha256": "96acb1c684c460956d5b49c424110ace556095c1518cd5ab2f40512277dd7230"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/shift.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/shift.c",
+      "sha256": "f8f59cf57cb3ee862dd7fea283a4ddcf8c2c6b08f292adcbae751625255a6439"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xadd.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xadd.c",
+      "sha256": "925eaf3a2373cf955e6c9432f71aad1f32a00fc74087126ac7da494ae661ee34"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xchcof.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xchcof.c",
+      "sha256": "b85a613d5a99ec2a5ff0dfbfc130ebc55c83faec84dce420a2cf60913ceb99d6"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xdiv.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xdiv.c",
+      "sha256": "10f829dff6c2b97d3c3310d5b609ee28878f6ad492635f97c01a436f21985e84"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xevtch.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xevtch.c",
+      "sha256": "60e5a82121c5c4dd2df3c31ea9163ce6a553770a878492b63732e738c4e9ee45"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xexp.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xexp.c",
+      "sha256": "d2ee7e1ca79074b83bc29bb68a923f4e3d595d1d7f05d2b2700500070903fc6d"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xfmod.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xfmod.c",
+      "sha256": "6f12f04db53a902950e73fe93595c1b257d7e285798f9bd69338087a8f5d0377"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xfrac.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xfrac.c",
+      "sha256": "34bf519e92bded692c00c92cb44df558763cc870cf035f236590981244fc2644"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xhypb.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xhypb.c",
+      "sha256": "63ed9d1647a4bb049f142622ecc95e6c6c040243f3895d695a3fbe29f96caac7"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xivhypb.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xivhypb.c",
+      "sha256": "bde073e8e0201ac74fc47c9d5812144c9adb9098141594d9870b9b10352ca4e7"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xivtrg.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xivtrg.c",
+      "sha256": "0f672d8196287d7a26346ffec455c79b89bc9bd93cb1d5ec06476bc0bb05d478"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xlog.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xlog.c",
+      "sha256": "0214d800b8aaf11eafa63d825e5ec618b4d4e5520e425b6c283711b98b545ec0"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xmul.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xmul.c",
+      "sha256": "2affdf53a0c8b34431d788a271f06e18d26d610b38e06e43e60bceb9cb4fec3f"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xneg.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xneg.c",
+      "sha256": "2f9cd5f6d0d5db606c691321021150b0ee5fa06960e03f18f2dff0948fc1e82c"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xprcmp.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xprcmp.c",
+      "sha256": "5da25d48668fc48e7f6b6335d31fbb5f7377bc84128cdc7b4c7f597d2332a357"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xpre.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xpre.h",
+      "sha256": "7efbecfe36b04ca19e1c56275ef4d4a7225e63be976df8deb859e381e4ecd258"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xpwr.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xpwr.c",
+      "sha256": "ddd1204a392769309a3f9eeea9c1d165451c17a3c73da3fa912729fc091cecbf"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xsigerr.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xsigerr.c",
+      "sha256": "bdcb972b4b830544390987dc193d200e1464551bc246db2353056a2d90ab9c92"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xsqrt.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xsqrt.c",
+      "sha256": "ead04480c968ef96adefec16c03f91b6e69e58dd96a34966ddfe3f141b88c833"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xtodbl.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xtodbl.c",
+      "sha256": "aa731387bd7d89262a1ea97c9c3abb1b23bff476f6df4b639996a164936ca403"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xtoflt.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xtoflt.c",
+      "sha256": "5d39ac614d7b7439e648a6e39f9b47cd8ecfcbf8043eba6266c934c66564ab19"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xtrig.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/xtrig.c",
+      "sha256": "6187164ae47a72210fbe587f1644cda21fd9f41c91eb09e1012e5d15d49b1a94"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/MersenneTwister.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/MersenneTwister.c",
+      "sha256": "56a87ca87cc47f0863291f6eb0a34f17715b606e664c138eb1f304a1d4d5955e"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/SolveLinearSystem/inv.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/SolveLinearSystem/inv.c",
+      "sha256": "c83b423e48205f7c60d8836c92e7702d9e2877ba9ae8912b5eaeb7d63638aa6b"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/SolveLinearSystem/mldivide.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/SolveLinearSystem/mldivide.c",
+      "sha256": "ec2e2947893e9993932a35d58e40ce60714165071df95df0ef961b6bb465c4a9"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/SolveLinearSystem/mrdivide.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/SolveLinearSystem/mrdivide.c",
+      "sha256": "74f4d824fbb17122ec985b0b8a569a81b6f8a452006f3461705690c0117aff91"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/SolveLinearSystem/pinv.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/SolveLinearSystem/pinv.c",
+      "sha256": "5bd45151441efc216db6dd234df1836e296cf4aeeec07cd4055b82b36cb3ccfc"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/SolveLinearSystem/qr_fact.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/SolveLinearSystem/qr_fact.c",
+      "sha256": "4bc08388cf8a2fa77ae299f56296789d926ef81c2a4e1781c542b83d2ee95af9"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/SolveLinearSystem/qr_fact.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/SolveLinearSystem/qr_fact.h",
+      "sha256": "416518a2c8db7104b8aa6bced3116355f77114010ee7eb3fcd323a445b047f90"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/codelet.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/codelet.c",
+      "sha256": "cc6f788e9323387e5f3fc56c170c8458c69208c006f638af5f25872a3233daa9"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/codelet.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/codelet.h",
+      "sha256": "f5de468c53b71c5cfa1849312181819853a723373b3a0e3aecb464842f393337"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/cpoly.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/cpoly.c",
+      "sha256": "dd832a5b4768dad4b6327ab2c91151c19233e32b267d23cc4409808bd29a054e"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/cpoly.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/cpoly.h",
+      "sha256": "409f93641e2468c3c6d01a43c5ba6c778355f800064eecb0835ab538e7a3b716"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/libsamplerate/common.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/libsamplerate/common.h",
+      "sha256": "1d21f729be6f0af77f4453d65922109aade466dcd1b04200590a6eaee1160686"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/libsamplerate/samplerate.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/libsamplerate/samplerate.c",
+      "sha256": "788a64e525f6b5a01c915ce6122d7f892242ebc9e5f6399705f54efacd8bca34"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/libsamplerate/samplerate.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/libsamplerate/samplerate.h",
+      "sha256": "490c6265b893d41c99a2c0e17b40b9096179c1df3f279482999a689e33d11a7e"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/libsamplerate/src_linear.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/libsamplerate/src_linear.c",
+      "sha256": "594d258fbdb97f3c68fd058d12b517c91c602fc9b57706893df3a55ebcc27816"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/libsamplerate/src_sinc.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/libsamplerate/src_sinc.c",
+      "sha256": "c0c0a4406bfd5e6bc237625f55eba06aa364dad5e1ee3825d3fa59e94c2d9d39"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/quadprog.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/quadprog.c",
+      "sha256": "db26bc6612ebcf738674660c75fdf830a181f8f4cc5db6dccf1bb7094127e58f"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/quadprog.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/quadprog.h",
+      "sha256": "257dc56e054cfc71875920abb0cb09609266ceda90258f41a3193f5b2e259dee"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/solvopt.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/solvopt.c",
+      "sha256": "3dd20c110218133c4865ff0779711eb3c894458d1df0f7cae420596f495843a2"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/solvopt.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/solvopt.h",
+      "sha256": "00a9c4eaf0f741192620d71eb33aae667a3cd1cbbd3e3c277854f437c49ddbb5"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/s_str.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/s_str.c",
+      "sha256": "adb2d82ee13785e83dfea1ad4f86aa6a5700d1e8443981a15a768e0e60100db1"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/s_str.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/s_str.h",
+      "sha256": "4aae5f50a9ac0156d7705d0428bdf3d672b402a96157f325e506b502b82e1a29"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/stb_sprintf.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/stb_sprintf.h",
+      "sha256": "ebe7bd212cdab6573f699b867ed56188c3e7afc18f5cd921ad40d1cdaf590833"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/y.tab.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/y.tab.c",
+      "sha256": "1042caa8e831c51367b10c18f3196d2bb009c35b0bc9707f0cb5e497330a107e"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/liveprogBank.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/liveprogBank.c",
+      "sha256": "f113692b20e047f072a881b893253f0e8c85db028b030d2d716653d6ca40d333"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/liveprogBank.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/liveprogBank.h",
+      "sha256": "9160e0e6255f179efca1f83d541b146169bd21e128b03d595178b0a569238ff6"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/liveprogDiagnostic.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/liveprogDiagnostic.h",
+      "sha256": "fd009108dfd0b45f66e5ffbbca663b7c9e9a6e14712f51b707776a4ebc645f95"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/liveprogProgramInternal.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/liveprogProgramInternal.h",
+      "sha256": "e29b5845fa46b3c74e2518af31b5823c8f43db046d97301892decd52816f3991"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/liveprogRuntime.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/liveprogRuntime.c",
+      "sha256": "c5bfff10f4797d6dbf81370b83f776f0f8f73e21a4d153bd3045968b77f89808"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/liveprogRuntime.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/liveprogRuntime.h",
+      "sha256": "763a697997f3d3dc9b6ea09361f76134b5bf784976489692d14faeeb1b3a7205"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/liveprogSourceInternal.c",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/liveprogSourceInternal.c",
+      "sha256": "4c6e5eb9049df4b558e7aa149da7a2f6f1315db7752d1e6ffa111f2ffa789d0c"
+    },
+    {
+      "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/liveprogSourceInternal.h",
+      "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/liveprogSourceInternal.h",
+      "sha256": "4a02e19c7e7638b931304e6e2eb1e9834c5d9ab88649a8873c4b1e1a15a032ae"
+    }
+  ]
+}

@@ -150,6 +150,7 @@ typedef struct
   int32_t errVar,gotEndOfInput;
   opcodeRec *result;
   char last_error_string[256];
+  int32_t last_error_line;
   void *scanner;
   const char *rdbuf_start, *rdbuf, *rdbuf_end;
   llBlock *tmpblocks_head, // used while compiling, and freed after compiling

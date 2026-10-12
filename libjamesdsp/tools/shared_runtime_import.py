@@ -7,6 +7,7 @@ atomicity. Builds verify imports but never regenerate them implicitly.
 """
 import argparse
 import hashlib
+import io
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -27,10 +28,10 @@ SHARED_FILES = ('liveprogBank.c','liveprogBank.h','liveprogRuntime.c','liveprogR
                 'liveprogSourceInternal.c','liveprogSourceInternal.h')
 
 
-def git(repo, *args):
+def git(repo, *args, input=None):
     try:
         return subprocess.check_output(['git','--no-replace-objects','-C',str(repo),*args],
-                                       stderr=subprocess.PIPE,timeout=60)
+                                       stderr=subprocess.PIPE,timeout=60,input=input)
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
         raise ValueError('invalid/unavailable Git source identity: '+str(exc)) from exc
 
@@ -73,14 +74,26 @@ def checked_path(root, name=''):
 def tree_blobs(repo, revision, prefix):
     commit_id(repo,revision)
     records=git(repo,'ls-tree','-rz',revision,'--',prefix).split(b'\0')
-    result={}
+    entries=[]
     for record in records:
         if not record:continue
         info,name=record.split(b'\t',1)
         mode,kind,oid=info.split()
         path=relative(name.decode('utf-8'))
+        if not (path.startswith(prefix+'/eel2/') or path in {prefix+'/'+n for n in SHARED_FILES}):
+            continue
         if mode!=b'100644' or kind!=b'blob':raise ValueError('nonregular Git source entry: '+path)
-        result[path]=git(repo,'cat-file','blob',oid.decode())
+        entries.append((path,oid))
+    if not entries:return {}
+    stream=io.BytesIO(git(repo,'cat-file','--batch',input=b''.join(oid+b'\n' for _,oid in entries)))
+    result={}
+    for path,oid in entries:
+        header=stream.readline().split()
+        if len(header)!=3 or header[0]!=oid or header[1]!=b'blob':raise ValueError('invalid Git blob response')
+        size=int(header[2]);data=stream.read(size)
+        if len(data)!=size or stream.read(1)!=b'\n':raise ValueError('incomplete Git blob response')
+        result[path]=data
+    if stream.read():raise ValueError('extra Git blob response')
     return result
 
 

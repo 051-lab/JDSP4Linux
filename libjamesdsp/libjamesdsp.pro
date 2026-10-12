@@ -20,6 +20,7 @@ DEFINES += CUSTOM_CMD
 DEFINES += printf=redirected_printf ANDROID_LOG_INFO=0 DEBUG
 
 BASEPATH = $$PWD/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/
+include(shared-runtime.pri)
 
 INCLUDEPATH += $$BASEPATH \
                $$PWD/subtree/Main/libjamesdsp/jni/jamesdsp # required due to includes in library code

@@ -55,7 +55,11 @@ double getOptimalDF(unsigned int N, unsigned int m)
 }
 void initWarpedPFB(WarpedPFB *pfb, double fs, unsigned int N, unsigned int m)
 {
-	char *memBuf = (char*)(pfb)+sizeof(WarpedPFB);
+	initWarpedPFBAt(pfb, (char*)pfb + sizeof(WarpedPFB), fs, N, m);
+}
+void initWarpedPFBAt(WarpedPFB *pfb, void *storage, double fs, unsigned int N, unsigned int m)
+{
+	char *memBuf = (char*)storage;
 	unsigned int i, j;
 	pfb->noiseLoop = 0;
 	unsigned int seed = 1337;
@@ -158,7 +162,11 @@ void initWarpedPFB(WarpedPFB *pfb, double fs, unsigned int N, unsigned int m)
 }
 void assignPtrWarpedPFB(WarpedPFB *pfb, unsigned int N, unsigned int m)
 {
-	char *memBuf = (char*)(pfb)+sizeof(WarpedPFB);
+	assignPtrWarpedPFBAt(pfb, (char*)pfb + sizeof(WarpedPFB), N, m);
+}
+void assignPtrWarpedPFBAt(WarpedPFB *pfb, void *storage, unsigned int N, unsigned int m)
+{
+	char *memBuf = (char*)storage;
 	unsigned int L = 2 * m * N;
 	pfb->allpass_delay_chain = (float*)(memBuf + (N * sizeof(unsigned int)) + ((N + 1) * sizeof(float)) + (N * sizeof(float)));
 	memset(pfb->allpass_delay_chain, 0, L * sizeof(float));

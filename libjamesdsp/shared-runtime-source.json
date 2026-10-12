@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "source_repository": "https://github.com/051-lab/JamesDSPManager.git",
-  "source_revision": "2e0d89c94fdfeef14b289420ff80929ebc5e626e",
+  "source_revision": "8712ac70e97990630362ed394290f132dc0dca73",
   "source_prefix": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects",
   "destination_prefix": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects",
   "files": [
@@ -88,7 +88,7 @@
     {
       "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/nseel-compiler.c",
       "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/nseel-compiler.c",
-      "sha256": "0c17908c41bb3481a8036b1ccb362f83d90bb1f2e421d6b35a91807cc18865fc"
+      "sha256": "c8677ddde2d9f73ae0092d6b2ff627ec7286fe3df4ab7e57a513ba9b92a7237f"
     },
     {
       "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/nseel-ram.c",
@@ -143,12 +143,12 @@
     {
       "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/FilterDesign/polyphaseFilterbank.c",
       "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/FilterDesign/polyphaseFilterbank.c",
-      "sha256": "0db767139cd792d1c437eb49b79b65453d2df9fb9e88c47f9c80b5e2a0a090e0"
+      "sha256": "a775f87c4d7da83bedc7b782a21ec04aeceaea6d90a26c2113f4ce651daa2a6a"
     },
     {
       "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/FilterDesign/polyphaseFilterbank.h",
       "destination_path": "libjamesdsp/subtree/Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/FilterDesign/polyphaseFilterbank.h",
-      "sha256": "58944109e662bcc6e49d0b191355951687d479d1175a87948a37d57ff958d01a"
+      "sha256": "893376c9f07aa19c4bd92900506bfc2cafecf6f236099cecf55ddc74403dbc63"
     },
     {
       "source_path": "Main/libjamesdsp/jni/jamesdsp/jdsp/Effects/eel2/numericSys/HPFloat/atox.c",

@@ -28,4 +28,8 @@ void initWarpedPFB(WarpedPFB *pfb, double fs, unsigned int N, unsigned int m);
 void assignPtrWarpedPFB(WarpedPFB *pfb, unsigned int N, unsigned int m);
 void changeWarpingFactorWarpedPFB(WarpedPFB *pfb, float fs, float pfb_log_grid_den);
 float* getPhaseCorrFilterWarpedPFB(WarpedPFB *pfb, float phCorrAlpha, unsigned int *CFiltLen);
+/* Aligned header with caller-owned float/unsigned tail storage. The existing
+ * contiguous entry points above preserve their allocation/layout contract. */
+void initWarpedPFBAt(WarpedPFB *pfb, void *storage, double fs, unsigned int N, unsigned int m);
+void assignPtrWarpedPFBAt(WarpedPFB *pfb, void *storage, unsigned int N, unsigned int m);
 #endif

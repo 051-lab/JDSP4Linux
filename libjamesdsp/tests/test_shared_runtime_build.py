@@ -18,7 +18,7 @@ def check_archive(path, hooks=False):
     result=subprocess.run(['nm','--defined-only',str(path)],check=True,capture_output=True,text=True)
     names=Counter(line.split()[-1] for line in result.stdout.splitlines()
                   if len(line.split())>=3 and line.split()[-2] in ('T','D','B','R'))
-    for symbol in ['NSEEL_code_compile','NSEEL_VM_alloc','LiveProgRuntimeCreate','LiveProgBankCreate','LiveProgSourceParse']:
+    for symbol in ['NSEEL_code_compile','NSEEL_VM_alloc','LiveProgRuntimeCreate','LiveProgBankCreate','LiveProgSourceParse','NSEEL_HOSTSTUB_EnterMutex','NSEEL_HOSTSTUB_LeaveMutex']:
         if names[symbol]!=1:raise ValueError('archive definition count '+symbol+': '+str(names[symbol]))
     test_hooks=[n for n in names if 'ForTests' in n or n=='LiveProgFailNextOverrideAllocationForTests']
     if not hooks and test_hooks:raise ValueError('ordinary archive contains test hooks: '+str(test_hooks))

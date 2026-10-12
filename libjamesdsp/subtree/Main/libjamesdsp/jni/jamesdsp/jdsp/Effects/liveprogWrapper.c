@@ -1,5 +1,3 @@
-void NSEEL_HOSTSTUB_EnterMutex() { }
-void NSEEL_HOSTSTUB_LeaveMutex() { }
 #include "../jdsp_header.h"
 #include <ctype.h>
 #include <math.h>

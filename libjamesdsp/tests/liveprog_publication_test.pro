@@ -1,9 +1,10 @@
+isEmpty(DSP_LIB_DIR): DSP_LIB_DIR = $$clean_path($$OUT_PWD/..)
 TARGET = liveprog_publication_test
 TEMPLATE = app
 CONFIG += console c11
 CONFIG -= app_bundle
 DEFINES += JDSP_TEST_HOOKS
 INCLUDEPATH += $$PWD/../subtree/Main/libjamesdsp/jni/jamesdsp/jdsp
-LIBS += -L$$OUT_PWD/../ -llibjamesdsp -lm -ldl -lpthread
-PRE_TARGETDEPS += $$OUT_PWD/../liblibjamesdsp.a
+LIBS += -L$$DSP_LIB_DIR -llibjamesdsp -lm -ldl -lpthread
+PRE_TARGETDEPS += $$DSP_LIB_DIR/liblibjamesdsp.a
 SOURCES += liveprog_publication_test.c

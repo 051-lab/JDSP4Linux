@@ -96,3 +96,47 @@ Sanitizer test commands must provide sanitizer runtime flags at link time when
 the qmake target does not propagate them. Offline tests do not authorize
 installation, publication, Flatpak permission changes, or restarting a live
 audio application.
+
+
+## Pinned shared-runtime import (local build milestone)
+
+The native library includes generated Manager EEL/runtime sources from
+`libjamesdsp/shared-runtime-source.json`. Regenerate with the import tool;
+shared fixes belong in Manager. Verification compares files and provenance
+with Git objects, including deleted/extra files, before qmake and every make.
+Set `JDSP_SHARED_SOURCE_REPO` to a local Manager repository containing the
+recorded commit; builds perform no network fetch or implicit regeneration.
+
+```bash
+python3 libjamesdsp/tools/shared_runtime_import.py verify \
+  --linux-root "$PWD" --source-repo /path/to/JamesDSPManager
+python3 libjamesdsp/tools/shared_runtime_import.py import \
+  --linux-root "$PWD" --source-repo /path/to/JamesDSPManager \
+  --revision FULL_MANAGER_COMMIT
+python3 libjamesdsp/tests/qualify_shared_runtime_import.py \
+  --source-repo /path/to/JamesDSPManager --output /path/to/new-evidence-directory
+```
+
+First import requires `--bootstrap-from FULL_LINUX_COMMIT` and exact original
+owned bytes. An existing import must verify before regeneration; no force
+overwrite exists. Keep concurrent writers out of the checkout while importing.
+Ordinary write failures restore owned files; interrupted multi-file imports
+are detected by verification, not advertised as crash-atomic transactions.
+
+The qualifier builds strict Debug/Release ordinary and separate hook archives
+out of source. It records compiler flags and command results, checks archive
+definitions, runs the shared-runtime integration test under NDEBUG, and runs
+existing Linux native tests with assertions enabled. The inherited fast-math
+negative case must be overridden by trailing strict FP flags. An intentional
+check failure must return1. Native test library locations accept `DSP_LIB_DIR`.
+
+Available corpus scripts run through the current legacy wrapper with hashes
+and control ranges recorded. Three externally referenced user scripts were
+missing at planning; their identities remain unqualified. The pinned editor
+fixture is required even for the available subset. A passing subset does not
+qualify the full50 corpus or script execution through the new host adapter.
+
+This milestone links one interpreter and exercises the shared runtime through
+the Linux archive. The application still uses its legacy wrapper. Queued host
+loading, ASRC/format transactions, UI snapshots, owned editor completions,
+full application builds, backend execution and listening remain separate gates.

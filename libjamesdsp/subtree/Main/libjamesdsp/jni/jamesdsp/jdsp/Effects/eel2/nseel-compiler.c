@@ -3122,18 +3122,23 @@ static float NSEEL_CGEN_CALL PolyphaseFilterbankInit(void *opaque, INT_PTR num_p
 	size_t aligned = requiredMemSize / sizeof(float) + 1;
 	int32_t offs1 = (int32_t)(*parms[3] + NSEEL_CLOSEFACTOR);
 	float *indexer = __NSEEL_RAMAlloc(blocks, (uint64_t)offs1);
-	int32_t offs2 = 0;
 	float *indexer2 = 0;
 	if (num_param == 5)
 	{
 		indexer2 = __NSEEL_RAMAlloc(blocks, offs1 + aligned);
 		*parms[4] = offs1 + aligned;
 	}
-	WarpedPFB *pfbPtr = (WarpedPFB*)indexer;
-	WarpedPFB *pfbPtr2 = (WarpedPFB*)indexer2;
-	initWarpedPFB(pfbPtr, fs, N, m);
-	if (pfbPtr2)
-		assignPtrWarpedPFB(pfbPtr2, N, m);
+	/* EEL RAM is float-aligned. Keep the historical tail addresses and
+	 * byte count, but never dereference a native header in that RAM. */
+	WarpedPFB state = {0};
+	initWarpedPFBAt(&state, (char*)indexer + sizeof(state), fs, N, m);
+	memcpy(indexer, &state, sizeof(state));
+	if (indexer2)
+	{
+		WarpedPFB second = {0};
+		assignPtrWarpedPFBAt(&second, (char*)indexer2 + sizeof(second), N, m);
+		memcpy(indexer2, &second, sizeof(second));
+	}
 	return (float)requiredMemSize;
 }
 static float NSEEL_CGEN_CALL PolyphaseFilterbankChangeWarpingFactor(void *opaque, INT_PTR num_param, float **parms)
@@ -3146,8 +3151,11 @@ static float NSEEL_CGEN_CALL PolyphaseFilterbankChangeWarpingFactor(void *opaque
 	float *indexer = __NSEEL_RAMAlloc(blocks, (uint64_t)offs1);
 	float fs = *parms[1];
 	float warpFact = *parms[2];
-	WarpedPFB *pfbPtr = (WarpedPFB*)indexer;
+	WarpedPFB state;
+	memcpy(&state, indexer, sizeof(state));
+	WarpedPFB *pfbPtr = &state;
 	changeWarpingFactorWarpedPFB(pfbPtr, fs, warpFact);
+	memcpy(indexer, &state, sizeof(state));
 	return 0;
 }
 static float NSEEL_CGEN_CALL PolyphaseFilterbankGetPhaseCorrector(void *opaque, INT_PTR num_param, float **parms)
@@ -3161,7 +3169,9 @@ static float NSEEL_CGEN_CALL PolyphaseFilterbankGetPhaseCorrector(void *opaque, 
 	float corrFact = *parms[1];
 	int32_t offs2 = (int32_t)(*parms[2] + NSEEL_CLOSEFACTOR);
 	float *phaseCorr = __NSEEL_RAMAlloc(blocks, (uint64_t)offs2);
-	WarpedPFB *pfbPtr = (WarpedPFB*)indexer;
+	WarpedPFB state;
+	memcpy(&state, indexer, sizeof(state));
+	WarpedPFB *pfbPtr = &state;
 	unsigned int CFiltLen;
 	float *filter = getPhaseCorrFilterWarpedPFB(pfbPtr, corrFact, &CFiltLen);
 	for (int32_t i = 0; i < CFiltLen; i++)
@@ -3179,7 +3189,9 @@ static float NSEEL_CGEN_CALL PolyphaseFilterbankGetDecimationFactor(void *opaque
 	float *indexer = __NSEEL_RAMAlloc(blocks, (uint64_t)offs1);
 	int32_t offs2 = (int32_t)(*parms[1] + NSEEL_CLOSEFACTOR);
 	float *decF = __NSEEL_RAMAlloc(blocks, (uint64_t)offs2);
-	WarpedPFB *pfbPtr = (WarpedPFB*)indexer;
+	WarpedPFB state;
+	memcpy(&state, indexer, sizeof(state));
+	WarpedPFB *pfbPtr = &state;
 	for (int32_t i = 0; i < pfbPtr->N; i++)
 		decF[i] = pfbPtr->Sk[i];
 	return 0;
@@ -3197,9 +3209,12 @@ static float NSEEL_CGEN_CALL PolyphaseFilterbankAnalysisMono(void *opaque, INT_P
 	int32_t offs3 = (int32_t)(*parms[2] + NSEEL_CLOSEFACTOR);
 	float *decimationCounter = __NSEEL_RAMAlloc(blocks, (uint64_t)offs3);
 	float xn = *parms[3];
-	WarpedPFB *pfbPtr = (WarpedPFB*)indexer;
+	WarpedPFB state;
+	memcpy(&state, indexer, sizeof(state));
+	WarpedPFB *pfbPtr = &state;
 	analysisWarpedPFB(pfbPtr, xn);
 	getSubbandDatWarpedPFB(pfbPtr, subbandDat, decimationCounter);
+	memcpy(indexer, &state, sizeof(state));
 	return 0;
 }
 static float NSEEL_CGEN_CALL PolyphaseFilterbankSynthesisMono(void *opaque, INT_PTR num_param, float **parms)
@@ -3212,9 +3227,12 @@ static float NSEEL_CGEN_CALL PolyphaseFilterbankSynthesisMono(void *opaque, INT_
 	float *indexer = __NSEEL_RAMAlloc(blocks, (uint64_t)offs1);
 	int32_t offs2 = (int32_t)(*parms[1] + NSEEL_CLOSEFACTOR);
 	float *subbandDat = __NSEEL_RAMAlloc(blocks, (uint64_t)offs2);
-	WarpedPFB *pfbPtr = (WarpedPFB*)indexer;
+	WarpedPFB state;
+	memcpy(&state, indexer, sizeof(state));
+	WarpedPFB *pfbPtr = &state;
 	writeSubbandDatWarpedPFB(pfbPtr, subbandDat);
 	float y = synthesisWarpedPFB(pfbPtr);
+	memcpy(indexer, &state, sizeof(state));
 	return y;
 }
 static float NSEEL_CGEN_CALL PolyphaseFilterbankAnalysisStereo(void *opaque, INT_PTR num_param, float **parms)
@@ -3233,10 +3251,15 @@ static float NSEEL_CGEN_CALL PolyphaseFilterbankAnalysisStereo(void *opaque, INT
 	float *subbandDat2 = __NSEEL_RAMAlloc(blocks, (uint64_t)offs4);
 	int32_t offs5 = (int32_t)(*parms[4] + NSEEL_CLOSEFACTOR);
 	float *decimationCounter = __NSEEL_RAMAlloc(blocks, (uint64_t)offs5);
-	WarpedPFB *pfb1Ptr = (WarpedPFB*)indexer1;
-	WarpedPFB *pfb2Ptr = (WarpedPFB*)indexer2;
+	WarpedPFB first, second;
+	memcpy(&first, indexer1, sizeof(first));
+	memcpy(&second, indexer2, sizeof(second));
+	WarpedPFB *pfb1Ptr = &first;
+	WarpedPFB *pfb2Ptr = &second;
 	analysisWarpedPFBStereo(pfb1Ptr, pfb2Ptr, parms[5], parms[6]);
 	getSubbandDatWarpedPFBStereo(pfb1Ptr, pfb2Ptr, subbandDat1, subbandDat2, decimationCounter);
+	memcpy(indexer1, &first, sizeof(first));
+	memcpy(indexer2, &second, sizeof(second));
 	return 0;
 }
 static float NSEEL_CGEN_CALL PolyphaseFilterbankSynthesisStereo(void *opaque, INT_PTR num_param, float **parms)
@@ -3253,10 +3276,15 @@ static float NSEEL_CGEN_CALL PolyphaseFilterbankSynthesisStereo(void *opaque, IN
 	float *subbandDat1 = __NSEEL_RAMAlloc(blocks, (uint64_t)offs3);
 	int32_t offs4 = (int32_t)(*parms[3] + NSEEL_CLOSEFACTOR);
 	float *subbandDat2 = __NSEEL_RAMAlloc(blocks, (uint64_t)offs4);
-	WarpedPFB *pfb1Ptr = (WarpedPFB*)indexer1;
-	WarpedPFB *pfb2Ptr = (WarpedPFB*)indexer2;
+	WarpedPFB first, second;
+	memcpy(&first, indexer1, sizeof(first));
+	memcpy(&second, indexer2, sizeof(second));
+	WarpedPFB *pfb1Ptr = &first;
+	WarpedPFB *pfb2Ptr = &second;
 	writeSubbandDatWarpedPFBStereo(pfb1Ptr, pfb2Ptr, subbandDat1, subbandDat2);
 	synthesisWarpedPFBStereo(pfb1Ptr, pfb2Ptr, parms[4], parms[5]);
+	memcpy(indexer1, &first, sizeof(first));
+	memcpy(indexer2, &second, sizeof(second));
 	return 0;
 }
 #include "numericSys/FilterDesign/fdesign.h"
@@ -3332,34 +3360,59 @@ static float NSEEL_CGEN_CALL _eel_iirBandSplitterInit(void *opaque, INT_PTR num_
 	free(ptr);
 	return (float)(1 + requireMemSize / sizeof(float));
 }
+/* EEL RAM is float-aligned; the stored header also shifts double state by
+ * one float. Preserve that public layout, but access only aligned local copies. */
+typedef union {
+ LinkwitzRileyCrossover bands2; ThreeBandsCrossover bands3;
+ FourBandsCrossover bands4; FiveBandsCrossover bands5;
+ SixBandsCrossover bands6; SevenBandsCrossover bands7; EightBandsCrossover bands8;
+} EelIirBandSplitterState;
+static size_t eelIirBandSplitterStateBytes(int32_t bands)
+{
+ switch(bands) {
+ case 2:return sizeof(LinkwitzRileyCrossover);
+ case 3:return sizeof(ThreeBandsCrossover);
+ case 4:return sizeof(FourBandsCrossover);
+ case 5:return sizeof(FiveBandsCrossover);
+ case 6:return sizeof(SixBandsCrossover);
+ case 7:return sizeof(SevenBandsCrossover);
+ case 8:return sizeof(EightBandsCrossover);
+ default:return 0;
+ }
+}
 static float NSEEL_CGEN_CALL _eel_iirBandSplitterClearState(float *blocks, float *start)
 {
 	float *tdsbStruct = __NSEEL_RAMAlloc(blocks, (uint64_t)(uint32_t)(*start + NSEEL_CLOSEFACTOR));
 	int32_t bands = (int32_t)(tdsbStruct[0] + NSEEL_CLOSEFACTOR);
+	size_t stateBytes = eelIirBandSplitterStateBytes(bands);
+	if (!stateBytes) return -1;
+	EelIirBandSplitterState state;
+	memcpy(&state, tdsbStruct + 1, stateBytes);
 	switch (bands)
 	{
 	case 2:
-		LWZRClearStateVariable((LinkwitzRileyCrossover*)(tdsbStruct + 1));
+		LWZRClearStateVariable(&state.bands2);
 		break;
 	case 3:
-		clearState3BandsCrossover((ThreeBandsCrossover*)(tdsbStruct + 1));
+		clearState3BandsCrossover(&state.bands3);
 		break;
 	case 4:
-		clearState4BandsCrossover((FourBandsCrossover*)(tdsbStruct + 1));
+		clearState4BandsCrossover(&state.bands4);
 		break;
 	case 5:
-		clearState5BandsCrossover((FiveBandsCrossover*)(tdsbStruct + 1));
+		clearState5BandsCrossover(&state.bands5);
 		break;
 	case 6:
-		clearState6BandsCrossover((SixBandsCrossover*)(tdsbStruct + 1));
+		clearState6BandsCrossover(&state.bands6);
 		break;
 	case 7:
-		clearState7BandsCrossover((SevenBandsCrossover*)(tdsbStruct + 1));
+		clearState7BandsCrossover(&state.bands7);
 		break;
 	case 8:
-		clearState8BandsCrossover((EightBandsCrossover*)(tdsbStruct + 1));
+		clearState8BandsCrossover(&state.bands8);
 		break;
 	}
+	memcpy(tdsbStruct + 1, &state, stateBytes);
 	return 1;
 }
 static float NSEEL_CGEN_CALL _eel_iirBandSplitterProcess(void *opaque, INT_PTR num_param, float **parms)
@@ -3367,29 +3420,33 @@ static float NSEEL_CGEN_CALL _eel_iirBandSplitterProcess(void *opaque, INT_PTR n
 	compileContext *c = (compileContext*)opaque;
 	float *tdsbStruct = __NSEEL_RAMAlloc(c->ram_state, (uint32_t)(*parms[0] + NSEEL_CLOSEFACTOR));
 	int32_t bands = (int32_t)(tdsbStruct[0] + NSEEL_CLOSEFACTOR);
+	size_t stateBytes = eelIirBandSplitterStateBytes(bands);
+	if (!stateBytes || num_param < bands + 2) return -1;
+	EelIirBandSplitterState state;
+	memcpy(&state, tdsbStruct + 1, stateBytes);
 	double out[8];
 	switch (bands)
 	{
 	case 2:
-		LWZRProcessSample((LinkwitzRileyCrossover*)(tdsbStruct + 1), *parms[1], &out[0], &out[1]);
+		LWZRProcessSample(&state.bands2, *parms[1], &out[0], &out[1]);
 		*parms[2] = (float)out[0];
 		*parms[3] = (float)-out[1];
 		break;
 	case 3:
-		process3BandsCrossover((ThreeBandsCrossover*)(tdsbStruct + 1), *parms[1], &out[0], &out[1], &out[2]);
+		process3BandsCrossover(&state.bands3, *parms[1], &out[0], &out[1], &out[2]);
 		*parms[2] = (float)out[0];
 		*parms[3] = (float)-out[1];
 		*parms[4] = (float)out[2];
 		break;
 	case 4:
-		process4BandsCrossover((FourBandsCrossover*)(tdsbStruct + 1), *parms[1], &out[0], &out[1], &out[2], &out[3]);
+		process4BandsCrossover(&state.bands4, *parms[1], &out[0], &out[1], &out[2], &out[3]);
 		*parms[2] = (float)out[0];
 		*parms[3] = (float)-out[1];
 		*parms[4] = (float)out[2];
 		*parms[5] = (float)-out[3];
 		break;
 	case 5:
-		process5BandsCrossover((FiveBandsCrossover*)(tdsbStruct + 1), *parms[1], &out[0], &out[1], &out[2], &out[3], &out[4]);
+		process5BandsCrossover(&state.bands5, *parms[1], &out[0], &out[1], &out[2], &out[3], &out[4]);
 		*parms[2] = (float)out[0];
 		*parms[3] = (float)-out[1];
 		*parms[4] = (float)out[2];
@@ -3397,7 +3454,7 @@ static float NSEEL_CGEN_CALL _eel_iirBandSplitterProcess(void *opaque, INT_PTR n
 		*parms[6] = (float)out[4];
 		break;
 	case 6:
-		process6BandsCrossover((SixBandsCrossover*)(tdsbStruct + 1), *parms[1], &out[0], &out[1], &out[2], &out[3], &out[4], &out[5]);
+		process6BandsCrossover(&state.bands6, *parms[1], &out[0], &out[1], &out[2], &out[3], &out[4], &out[5]);
 		*parms[2] = (float)out[0];
 		*parms[3] = (float)-out[1];
 		*parms[4] = (float)out[2];
@@ -3406,7 +3463,7 @@ static float NSEEL_CGEN_CALL _eel_iirBandSplitterProcess(void *opaque, INT_PTR n
 		*parms[7] = (float)-out[5];
 		break;
 	case 7:
-		process7BandsCrossover((SevenBandsCrossover*)(tdsbStruct + 1), *parms[1], &out[0], &out[1], &out[2], &out[3], &out[4], &out[5], &out[6]);
+		process7BandsCrossover(&state.bands7, *parms[1], &out[0], &out[1], &out[2], &out[3], &out[4], &out[5], &out[6]);
 		*parms[2] = (float)out[0];
 		*parms[3] = (float)-out[1];
 		*parms[4] = (float)out[2];
@@ -3416,7 +3473,7 @@ static float NSEEL_CGEN_CALL _eel_iirBandSplitterProcess(void *opaque, INT_PTR n
 		*parms[8] = (float)out[6];
 		break;
 	case 8:
-		process8BandsCrossover((EightBandsCrossover*)(tdsbStruct + 1), *parms[1], &out[0], &out[1], &out[2], &out[3], &out[4], &out[5], &out[6], &out[7]);
+		process8BandsCrossover(&state.bands8, *parms[1], &out[0], &out[1], &out[2], &out[3], &out[4], &out[5], &out[6], &out[7]);
 		*parms[2] = (float)out[0];
 		*parms[3] = (float)-out[1];
 		*parms[4] = (float)out[2];
@@ -3427,6 +3484,7 @@ static float NSEEL_CGEN_CALL _eel_iirBandSplitterProcess(void *opaque, INT_PTR n
 		*parms[9] = (float)-out[7];
 		break;
 	}
+	memcpy(tdsbStruct + 1, &state, stateBytes);
 	return 1;
 }
 static float NSEEL_CGEN_CALL _eel_initfftconv1d(void *opaque, INT_PTR num_param, float **parms)

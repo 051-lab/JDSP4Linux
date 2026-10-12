@@ -1,3 +1,4 @@
+isEmpty(DSP_LIB_DIR): DSP_LIB_DIR = $$clean_path($$OUT_PWD/..)
 TEMPLATE = app
 TARGET = native_rate_refresh_cli_test
 CONFIG += console sanitizer sanitize_address sanitize_undefined
@@ -7,7 +8,7 @@ QT += core
 DEFINES += JDSP_TEST_HOOKS
 
 INCLUDEPATH += $$PWD/../subtree/Main/libjamesdsp/jni/jamesdsp/jdsp
-LIBS += -L$$OUT_PWD/../ -llibjamesdsp -lm -ldl -lpthread
-PRE_TARGETDEPS += $$OUT_PWD/../liblibjamesdsp.a
+LIBS += -L$$DSP_LIB_DIR -llibjamesdsp -lm -ldl -lpthread
+PRE_TARGETDEPS += $$DSP_LIB_DIR/liblibjamesdsp.a
 
 SOURCES += native_rate_refresh_cli_test.c

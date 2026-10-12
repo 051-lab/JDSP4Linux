@@ -10,6 +10,7 @@ struct JDSP_LiveprogAdapter {
     LiveProgProcessingLease *lease;
     pthread_mutex_t control;
     atomic_uint admission;
+    int configuredEnabled,frozen;
 #ifdef JDSP_TEST_HOOKS
     void (*prepareBarrier)(int,void *);
     void *barrierData;
@@ -68,7 +69,18 @@ LiveProgRuntimeResult JDSP_LiveprogTryPublish(JDSP_LiveprogAdapter *a,LiveProgCa
     if(!atomic_compare_exchange_strong_explicit(&a->admission,&expected,ADAPTER_CONTROL,memory_order_acquire,memory_order_relaxed))
         result=expected&ADAPTER_CLOSED ? LIVEPROG_RUNTIME_CLOSED : LIVEPROG_RUNTIME_BUSY;
     else {
-        result=LiveProgRuntimePublish(a->runtime,candidate);
+        LiveProgRuntimeInfo info;LiveProgSlotInfo slot;
+        int enabled=a->configuredEnabled && !a->frozen;
+        if(!candidate || !*candidate)result=LIVEPROG_RUNTIME_INVALID;
+        else if((result=LiveProgRuntimeGetInfo(a->runtime,&info))==LIVEPROG_RUNTIME_OK &&
+                (result=LiveProgRuntimeGetSlotInfo(a->runtime,0,&slot))==LIVEPROG_RUNTIME_OK){
+            uint64_t required=1u+(!!slot.enabled!=enabled);
+            if(info.revision>UINT64_MAX-required)result=LIVEPROG_RUNTIME_REJECTED;
+            else {
+                result=LiveProgRuntimePublish(a->runtime,candidate);
+                if(result==LIVEPROG_RUNTIME_OK)result=LiveProgRuntimeSetEnabled(a->runtime,0,enabled);
+            }
+        }
         atomic_fetch_and_explicit(&a->admission,~ADAPTER_CONTROL,memory_order_release);
     }
     pthread_mutex_unlock(&a->control);return result;
@@ -86,7 +98,22 @@ LiveProgAudioBlockResult JDSP_LiveprogProcess(JDSP_LiveprogAdapter *a,const Live
     release(a);return result;
 }
 #define CONTROL_CALL(body) do { LiveProgRuntimeResult result=lock_control(a);if(result!=LIVEPROG_RUNTIME_OK)return result; result=(body);pthread_mutex_unlock(&a->control);return result; } while(0)
-LiveProgRuntimeResult JDSP_LiveprogSetEnabled(JDSP_LiveprogAdapter *a,int enabled){CONTROL_CALL(LiveProgRuntimeSetEnabled(a->runtime,0,enabled));}
+static LiveProgRuntimeResult change_state(JDSP_LiveprogAdapter *a,int value,int freeze){
+    LiveProgRuntimeResult result=lock_control(a);if(result!=LIVEPROG_RUNTIME_OK)return result;
+    int configured=freeze ? a->configuredEnabled:!!value;
+    int frozen=freeze ? !!value:a->frozen;
+    LiveProgSlotInfo slot;
+    result=LiveProgRuntimeGetSlotInfo(a->runtime,0,&slot);
+    if(result==LIVEPROG_RUNTIME_OK && slot.loaded)result=LiveProgRuntimeSetEnabled(a->runtime,0,configured && !frozen);
+    if(result==LIVEPROG_RUNTIME_OK){a->configuredEnabled=configured;a->frozen=frozen;}
+    pthread_mutex_unlock(&a->control);return result;
+}
+LiveProgRuntimeResult JDSP_LiveprogSetEnabled(JDSP_LiveprogAdapter *a,int enabled){return change_state(a,enabled,0);}
+LiveProgRuntimeResult JDSP_LiveprogSetFrozen(JDSP_LiveprogAdapter *a,int frozen){return change_state(a,frozen,1);}
+LiveProgRuntimeResult JDSP_LiveprogGetSlotInfo(JDSP_LiveprogAdapter *a,LiveProgSlotInfo *info){CONTROL_CALL(LiveProgRuntimeGetSlotInfo(a->runtime,0,info));}
+LiveProgRuntimeResult JDSP_LiveprogSetParameter(JDSP_LiveprogAdapter *a,const char *name,float value,LiveProgParameterResult *outcome){CONTROL_CALL(LiveProgRuntimeSetParameter(a->runtime,0,name,value,outcome));}
+LiveProgRuntimeResult JDSP_LiveprogGetVariable(JDSP_LiveprogAdapter *a,const char *name,float *value){CONTROL_CALL(LiveProgRuntimeGetVariable(a->runtime,0,name,value));}
+LiveProgRuntimeResult JDSP_LiveprogCopyVariables(JDSP_LiveprogAdapter *a,LiveProgVariableSnapshot *entries,size_t capacity,size_t *required){CONTROL_CALL(LiveProgRuntimeCopyVariables(a->runtime,0,entries,capacity,required));}
 LiveProgRuntimeResult JDSP_LiveprogConfigure(JDSP_LiveprogAdapter *a,const LiveProgRuntimeFormat *format,int force){CONTROL_CALL(LiveProgRuntimeConfigure(a->runtime,format,force));}
 LiveProgRuntimeResult JDSP_LiveprogGetInfo(JDSP_LiveprogAdapter *a,LiveProgRuntimeInfo *info){CONTROL_CALL(LiveProgRuntimeGetInfo(a->runtime,info));}
 LiveProgRuntimeResult JDSP_LiveprogGetStats(JDSP_LiveprogAdapter *a,LiveProgProcessingStats *stats){CONTROL_CALL(LiveProgRuntimeGetProcessingStats(a->runtime,stats));}

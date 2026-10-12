@@ -15,6 +15,11 @@ LiveProgRuntimeResult JDSP_LiveprogDiscard(JDSP_LiveprogAdapter *,LiveProgCandid
 LiveProgRuntimeResult JDSP_LiveprogConfigure(JDSP_LiveprogAdapter *,const LiveProgRuntimeFormat *,int force);
 LiveProgAudioBlockResult JDSP_LiveprogProcess(JDSP_LiveprogAdapter *,const LiveProgAudioBlock *);
 LiveProgRuntimeResult JDSP_LiveprogSetEnabled(JDSP_LiveprogAdapter *,int enabled);
+LiveProgRuntimeResult JDSP_LiveprogSetFrozen(JDSP_LiveprogAdapter *,int frozen);
+LiveProgRuntimeResult JDSP_LiveprogGetSlotInfo(JDSP_LiveprogAdapter *,LiveProgSlotInfo *);
+LiveProgRuntimeResult JDSP_LiveprogSetParameter(JDSP_LiveprogAdapter *,const char *,float,LiveProgParameterResult *);
+LiveProgRuntimeResult JDSP_LiveprogGetVariable(JDSP_LiveprogAdapter *,const char *,float *);
+LiveProgRuntimeResult JDSP_LiveprogCopyVariables(JDSP_LiveprogAdapter *,LiveProgVariableSnapshot *,size_t,size_t *);
 LiveProgRuntimeResult JDSP_LiveprogGetInfo(JDSP_LiveprogAdapter *,LiveProgRuntimeInfo *);
 LiveProgRuntimeResult JDSP_LiveprogGetStats(JDSP_LiveprogAdapter *,LiveProgProcessingStats *);
 LiveProgRuntimeResult JDSP_LiveprogReclaim(JDSP_LiveprogAdapter *,size_t *);

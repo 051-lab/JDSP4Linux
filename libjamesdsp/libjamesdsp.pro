@@ -175,3 +175,6 @@ unix {
 else: error("Static linking only available on Linux systems")
 
 !isEmpty(target.path): INSTALLS += target
+
+HEADERS += $$PWD/LiveprogLinuxAdapter.h
+SOURCES += $$PWD/LiveprogLinuxAdapter.c

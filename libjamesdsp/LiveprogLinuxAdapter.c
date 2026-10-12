@@ -1,0 +1,115 @@
+#include "LiveprogLinuxAdapter.h"
+#include <pthread.h>
+#include <stdatomic.h>
+#include <stdlib.h>
+#include <string.h>
+#include <errno.h>
+enum { ADAPTER_AUDIO=1,ADAPTER_CONTROL=2,ADAPTER_CLOSED=4 };
+struct JDSP_LiveprogAdapter {
+    LiveProgRuntime *runtime;
+    LiveProgProcessingLease *lease;
+    pthread_mutex_t control;
+    atomic_uint admission;
+#ifdef JDSP_TEST_HOOKS
+    void (*prepareBarrier)(int,void *);
+    void *barrierData;
+#endif
+};
+static LiveProgRuntimeResult lock_control(JDSP_LiveprogAdapter *a) {
+    if(!a)return LIVEPROG_RUNTIME_INVALID;
+    return pthread_mutex_lock(&a->control)==0 ? LIVEPROG_RUNTIME_OK : LIVEPROG_RUNTIME_FAILED;
+}
+static int valid_block(const LiveProgAudioBlock *b) {
+    if(!b || !b->left || !b->right || !b->frames || b->frames>b->writableFrames || b->writableFrames>SIZE_MAX/sizeof(float))return 0;
+    uintptr_t l=(uintptr_t)b->left,r=(uintptr_t)b->right;size_t bytes=b->writableFrames*sizeof(float);
+    if(l%_Alignof(float) || r%_Alignof(float) || bytes>UINTPTR_MAX-l || bytes>UINTPTR_MAX-r)return 0;
+    return l+bytes<=r || r+bytes<=l;
+}
+static LiveProgRuntimeResult acquire(JDSP_LiveprogAdapter *a) {
+    unsigned int expected=0;
+    if(!atomic_compare_exchange_strong_explicit(&a->admission,&expected,ADAPTER_AUDIO,memory_order_acquire,memory_order_relaxed))
+        return expected&ADAPTER_CLOSED ? LIVEPROG_RUNTIME_CLOSED : LIVEPROG_RUNTIME_BUSY;
+    LiveProgRuntimeResult result=LiveProgRuntimeTryAcquire(a->runtime,a->lease);
+    if(result!=LIVEPROG_RUNTIME_OK)atomic_fetch_and_explicit(&a->admission,~ADAPTER_AUDIO,memory_order_release);
+    return result;
+}
+static LiveProgRuntimeResult release(JDSP_LiveprogAdapter *a) {
+    LiveProgRuntimeResult result=LiveProgProcessingLeaseRelease(a->lease);
+    if(result==LIVEPROG_RUNTIME_OK)atomic_fetch_and_explicit(&a->admission,~ADAPTER_AUDIO,memory_order_release);
+    return result;
+}
+JDSP_LiveprogAdapter *JDSP_LiveprogCreate(float rate,size_t capacity) {
+    JDSP_LiveprogAdapter *a=calloc(1,sizeof(*a));if(!a)return NULL;
+    atomic_init(&a->admission,0);
+    if(pthread_mutex_init(&a->control,NULL)!=0){free(a);return NULL;}
+    LiveProgRuntimeFormat format={rate,capacity,2};
+    a->runtime=LiveProgRuntimeCreate(1,&format);a->lease=LiveProgProcessingLeaseCreate();
+    if(!a->runtime || !a->lease){
+        if(a->runtime){LiveProgRuntimeBeginClose(a->runtime);LiveProgRuntimeDestroy(&a->runtime);}
+        LiveProgProcessingLeaseDestroy(&a->lease);pthread_mutex_destroy(&a->control);free(a);return NULL;
+    }
+    return a;
+}
+LiveProgRuntimeResult JDSP_LiveprogPrepare(JDSP_LiveprogAdapter *a,const char *source,LiveProgCandidate **candidate,LiveProgDiagnostic *diagnostic) {
+    LiveProgRuntimeResult result=lock_control(a);if(result!=LIVEPROG_RUNTIME_OK)return result;
+#ifdef JDSP_TEST_HOOKS
+    if(a->prepareBarrier)a->prepareBarrier(1,a->barrierData);
+#endif
+    result=LiveProgRuntimePrepareWithDiagnostic(a->runtime,0,source,candidate,diagnostic);
+#ifdef JDSP_TEST_HOOKS
+    if(a->prepareBarrier)a->prepareBarrier(2,a->barrierData);
+#endif
+    pthread_mutex_unlock(&a->control);return result;
+}
+LiveProgRuntimeResult JDSP_LiveprogTryPublish(JDSP_LiveprogAdapter *a,LiveProgCandidate **candidate) {
+    if(!a)return LIVEPROG_RUNTIME_INVALID;
+    int locked=pthread_mutex_trylock(&a->control);if(locked)return locked==EBUSY ? LIVEPROG_RUNTIME_BUSY : LIVEPROG_RUNTIME_FAILED;
+    unsigned int expected=0;LiveProgRuntimeResult result;
+    if(!atomic_compare_exchange_strong_explicit(&a->admission,&expected,ADAPTER_CONTROL,memory_order_acquire,memory_order_relaxed))
+        result=expected&ADAPTER_CLOSED ? LIVEPROG_RUNTIME_CLOSED : LIVEPROG_RUNTIME_BUSY;
+    else {
+        result=LiveProgRuntimePublish(a->runtime,candidate);
+        atomic_fetch_and_explicit(&a->admission,~ADAPTER_CONTROL,memory_order_release);
+    }
+    pthread_mutex_unlock(&a->control);return result;
+}
+LiveProgRuntimeResult JDSP_LiveprogDiscard(JDSP_LiveprogAdapter *a,LiveProgCandidate **c) {
+    LiveProgRuntimeResult result=lock_control(a);if(result!=LIVEPROG_RUNTIME_OK)return result;
+    result=LiveProgCandidateDiscard(c);pthread_mutex_unlock(&a->control);return result;
+}
+LiveProgAudioBlockResult JDSP_LiveprogProcess(JDSP_LiveprogAdapter *a,const LiveProgAudioBlock *block) {
+    if(!a || !valid_block(block))return LIVEPROG_BLOCK_INVALID;
+    if(acquire(a)!=LIVEPROG_RUNTIME_OK){
+        memset(block->left,0,block->frames*sizeof(float));memset(block->right,0,block->frames*sizeof(float));return LIVEPROG_BLOCK_CAPACITY_SILENCED;
+    }
+    LiveProgAudioBlockResult result=LiveProgProcessingLeaseProcessBlock(a->lease,block,NULL);
+    release(a);return result;
+}
+#define CONTROL_CALL(body) do { LiveProgRuntimeResult result=lock_control(a);if(result!=LIVEPROG_RUNTIME_OK)return result; result=(body);pthread_mutex_unlock(&a->control);return result; } while(0)
+LiveProgRuntimeResult JDSP_LiveprogSetEnabled(JDSP_LiveprogAdapter *a,int enabled){CONTROL_CALL(LiveProgRuntimeSetEnabled(a->runtime,0,enabled));}
+LiveProgRuntimeResult JDSP_LiveprogConfigure(JDSP_LiveprogAdapter *a,const LiveProgRuntimeFormat *format,int force){CONTROL_CALL(LiveProgRuntimeConfigure(a->runtime,format,force));}
+LiveProgRuntimeResult JDSP_LiveprogGetInfo(JDSP_LiveprogAdapter *a,LiveProgRuntimeInfo *info){CONTROL_CALL(LiveProgRuntimeGetInfo(a->runtime,info));}
+LiveProgRuntimeResult JDSP_LiveprogGetStats(JDSP_LiveprogAdapter *a,LiveProgProcessingStats *stats){CONTROL_CALL(LiveProgRuntimeGetProcessingStats(a->runtime,stats));}
+LiveProgRuntimeResult JDSP_LiveprogReclaim(JDSP_LiveprogAdapter *a,size_t *count){CONTROL_CALL(LiveProgRuntimeReclaim(a->runtime,count));}
+LiveProgRuntimeResult JDSP_LiveprogBeginClose(JDSP_LiveprogAdapter *a){
+    LiveProgRuntimeResult result=lock_control(a);if(result!=LIVEPROG_RUNTIME_OK)return result;
+    atomic_fetch_or_explicit(&a->admission,ADAPTER_CLOSED,memory_order_acq_rel);
+    result=LiveProgRuntimeBeginClose(a->runtime);pthread_mutex_unlock(&a->control);return result;
+}
+LiveProgRuntimeResult JDSP_LiveprogDestroy(JDSP_LiveprogAdapter **out){
+    if(!out || !*out)return LIVEPROG_RUNTIME_OK;
+    JDSP_LiveprogAdapter *a=*out;LiveProgRuntimeResult result=lock_control(a);if(result!=LIVEPROG_RUNTIME_OK)return result;
+    result=LiveProgRuntimeDestroy(&a->runtime);
+    if(result==LIVEPROG_RUNTIME_OK)LiveProgProcessingLeaseDestroy(&a->lease);
+    pthread_mutex_unlock(&a->control);
+    if(result==LIVEPROG_RUNTIME_OK){pthread_mutex_destroy(&a->control);free(a);*out=NULL;}
+    return result;
+}
+#ifdef JDSP_TEST_HOOKS
+LiveProgRuntimeResult JDSP_LiveprogAcquireForTests(JDSP_LiveprogAdapter *a){return a ? acquire(a) : LIVEPROG_RUNTIME_INVALID;}
+LiveProgRuntimeResult JDSP_LiveprogReleaseForTests(JDSP_LiveprogAdapter *a){return a ? release(a) : LIVEPROG_RUNTIME_INVALID;}
+LiveProgRuntimeResult JDSP_LiveprogSetRevisionForTests(JDSP_LiveprogAdapter *a,uint64_t revision){CONTROL_CALL(LiveProgRuntimeSetRevisionForTests(a->runtime,revision));}
+void JDSP_LiveprogSetPrepareBarrierForTests(JDSP_LiveprogAdapter *a,void (*barrier)(int,void *),void *data){
+    if(lock_control(a)!=LIVEPROG_RUNTIME_OK)return;a->prepareBarrier=barrier;a->barrierData=data;pthread_mutex_unlock(&a->control);
+}
+#endif

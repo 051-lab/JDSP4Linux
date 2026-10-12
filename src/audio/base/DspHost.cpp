@@ -7,6 +7,7 @@
 #include <string>
 
 #include "DspHost.h"
+#include "LiveprogControl.h"
 #include "EventArgs.h"
 
 #include <QElapsedTimer>
@@ -87,24 +88,34 @@ DspHost::DspHost(void* dspPtr, MessageHandlerFunc&& extraHandler) : _extraFunc(s
 
     _dsp = dsp;
     _cache = new DspConfig();
+    _liveprogControl=std::make_unique<LiveprogControl>(dsp->liveprogAdapter);
+    QObject::connect(_liveprogControl.get(),&LiveprogControl::reloadStarted,_liveprogControl.get(),[this](quint64,QString path){dispatch(EelCompilerStart,path);});
+    QObject::connect(_liveprogControl.get(),&LiveprogControl::reloadFinished,_liveprogControl.get(),[this](LiveprogCompletion result){dispatch(EelOwnedCompletion,result);});
+    QObject::connect(_liveprogControl.get(),&LiveprogControl::parameterFinished,_liveprogControl.get(),[this](LiveprogParameterCompletion result){dispatch(EelParameterCompletion,result);});
+    QObject::connect(_liveprogControl.get(),&LiveprogControl::variablesReady,_liveprogControl.get(),[this](std::vector<EelVariable> values){dispatch(EelVariablesReady,std::move(values));});
+    setStdOutHandler(receiveLiveprogStdOut,this);
 
     benchmarkThread = new QThread();
     benchmarkWorker = new BenchmarkWorker();
 
     QObject::connect(benchmarkThread, &QThread::started, benchmarkWorker, &BenchmarkWorker::process);
     QObject::connect(benchmarkWorker, &BenchmarkWorker::finished, benchmarkThread, &QThread::quit);
-    QObject::connect(benchmarkWorker, &BenchmarkWorker::finished, benchmarkThread, [this] {
+    QObject::connect(benchmarkWorker, &BenchmarkWorker::finished, _liveprogControl.get(), [this] {
         dispatch(Message::BenchmarkDone, nullptr);
     });
 
     loadBenchmarkData();
 
     if(AppConfig::instance().get<bool>(AppConfig::BenchmarkOnBoot))
-        QTimer::singleShot(30000, [this]{ runBenchmarks(); });
+        QTimer::singleShot(30000, _liveprogControl.get(), [this]{ runBenchmarks(); });
 }
 
 DspHost::~DspHost()
 {
+    _liveprogControl->shutdown();
+    benchmarkThread->quit();
+    benchmarkThread->wait();
+    _liveprogControl.reset();
     setStdOutHandler(NULL, NULL);
 
     _cache->deleteLater();
@@ -729,119 +740,28 @@ void DspHost::reloadLiveprog(DspConfig* config)
         enabled = false;
     }
 
-    // Attach log listener
-    setStdOutHandler(receiveLiveprogStdOut, this);
-
-    QFile f(file);
-    if(!f.exists())
-    {
-        util::warning("Referenced file does not exist anymore. Keeping the last valid Liveprog.");
-        dispatch(EelCompilerResult, QList<QString>{"-7", "Referenced EEL file does not exist", file, "0", "Liveprog file unavailable"});
-        return;
-    }
-
-    if (!f.open(QFile::ReadOnly | QFile::Text))
-    {
-        util::error("Cannot open file path. Keeping the last valid Liveprog.");
-        dispatch(EelCompilerResult, QList<QString>{"-7", "Cannot open EEL file", file, "0", "Liveprog file unavailable"});
-        return;
-    }
-    QTextStream in(&f);
-    QByteArray source = in.readAll().toLocal8Bit();
-    char compilerError[1024] = {};
-    dispatch(EelCompilerStart, f.fileName());
-
-    QElapsedTimer timer;
-    timer.start();
-    int ret = LiveProgStringParser(cast(this->_dsp), source.data(), compilerError, sizeof(compilerError));
-
-    float msecs = timer.nsecsElapsed() / 1000000.0;
-
-    const char* errorString = compilerError[0] == '\0' ? nullptr : compilerError;
-    if(errorString != nullptr)
-    {
-        util::warning("Syntax error in script file, cannot load. Reason: " + std::string(errorString));
-    }
-    if(ret <= 0)
-    {
-        util::warning("" + std::string(checkErrorCode(ret)));
-    }
-
-    if(ret > 0)
-    {
-        if(enabled)
-            LiveProgEnable(cast(this->_dsp));
-        else
-            LiveProgDisable(cast(this->_dsp));
-    }
-
-    QList<QString> resultArgs;
-    resultArgs.append(QString::number(ret));
-    resultArgs.append(errorString == NULL ? "" : errorString);
-    resultArgs.append(f.fileName());
-    resultArgs.append(QString::number(msecs));
-    resultArgs.append(checkErrorCode(ret));
-    dispatch(EelCompilerResult, resultArgs);
+    _liveprogControl->requestReload(file,enabled);
 }
 
 bool DspHost::liveprogActive() const
 {
-    return _dsp != nullptr && cast(_dsp)->liveprogEnabled != 0;
+    return _liveprogControl->active();
 }
 
 std::vector<EelVariable> DspHost::enumEelVariables()
 {
-    std::vector<EelVariable> vars;
-
-    jdsp_lock(cast(this->_dsp));
-    compileContext *ctx = (compileContext*)cast(this->_dsp)->eel.vm;
-    if (!ctx)
-    {
-        jdsp_unlock(cast(this->_dsp));
-        return vars;
-    }
-
-    for (int i = 0; i < ctx->varTable_numBlocks; i++)
-    {
-        for (int j = 0; j < NSEEL_VARS_PER_BLOCK; j++)
-        {
-            EelVariable var;
-            // char *valid = (char*)GetStringForIndex(ctx->region_context, ctx->varTable_Values[i][j], 0);
-            // TODO fix string handling (broke after last libjamesdsp update)
-            var.isString = false; // = valid;
-
-            if (ctx->varTable_Names[i][j])
-            {
-                var.name = ctx->varTable_Names[i][j];
-                /*if(var.isString)
-                    var.value = valid;
-                else*/
-                var.value = ctx->varTable_Values[i][j];
-
-                vars.push_back(var);
-            }
-        }
-    }
-
-    jdsp_unlock(cast(this->_dsp));
-    return vars;
+    return _liveprogControl->variables();
 }
+void DspHost::requestEelVariables(){_liveprogControl->requestVariables();}
 
-bool DspHost::manipulateEelVariable(const char* name, float value)
+bool DspHost::manipulateEelVariable(const char *name,float value)
 {
-    if (LiveProgSetVariable(cast(this->_dsp), name, value))
-        return true;
-
-    Log::error(QString("variable '%1' not found or cannot be changed").arg(name));
-    return false;
+    return name && _liveprogControl->requestParameter(QString::fromUtf8(name),value)!=0;
 }
 
 void DspHost::freezeLiveprogExecution(bool freeze)
 {
-    jdsp_lock(cast(this->_dsp));
-    cast(this->_dsp)->eel.active = !freeze;
-    jdsp_unlock(cast(this->_dsp));
-    Log::debug("Liveprog execution has been " + (freeze ? QString("frozen") : "resumed"));
+    _liveprogControl->requestFrozen(freeze);
 }
 
 void DspHost::dispatch(Message msg, std::any value)

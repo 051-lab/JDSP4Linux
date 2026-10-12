@@ -156,3 +156,48 @@ void JDSP_LiveprogSetPrepareBarrierForTests(JDSP_LiveprogAdapter *a,void (*barri
     if(lock_control(a)!=LIVEPROG_RUNTIME_OK)return;a->prepareBarrier=barrier;a->barrierData=data;pthread_mutex_unlock(&a->control);
 }
 #endif
+
+/* Legacy native entry points are control/setup conveniences. The production
+ * host prepares/publishes asynchronously through LiveprogControl instead. */
+#include "jdsp_header.h"
+#include <stdio.h>
+void LiveProgConstructor(JamesDSPLib *d){
+    if(!d->liveprogAdapter)d->liveprogAdapter=JDSP_LiveprogCreate(d->fs,d->workChannelCapacity);
+}
+void LiveProgDestructor(JamesDSPLib *d){
+    if(!d->liveprogAdapter)return;
+    processing_pause(d);
+    JDSP_LiveprogBeginClose(d->liveprogAdapter);
+    JDSP_LiveprogDestroy(&d->liveprogAdapter);
+    processing_resume(d);
+}
+static int offline_result(LiveProgRuntimeResult result,const LiveProgDiagnostic *diagnostic){
+    if(result==LIVEPROG_RUNTIME_OK)return 1;
+    if(result==LIVEPROG_RUNTIME_BUSY)return JDSP_LIVEPROG_OFFLINE_BUSY;
+    if(result==LIVEPROG_RUNTIME_STALE)return JDSP_LIVEPROG_OFFLINE_STALE;
+    if(result==LIVEPROG_RUNTIME_CLOSED)return JDSP_LIVEPROG_OFFLINE_CLOSED;
+    return diagnostic->loadResult<0 ? diagnostic->loadResult:LIVEPROG_LOAD_INVALID_ARGUMENT;
+}
+int LiveProgStringParser(JamesDSPLib *d,char *source,char *error,size_t capacity){
+    LiveProgCandidate *candidate=NULL;LiveProgDiagnostic diagnostic={0};
+    LiveProgRuntimeResult result=JDSP_LiveprogPrepare(d->liveprogAdapter,source,&candidate,&diagnostic);
+    if(result==LIVEPROG_RUNTIME_OK)result=JDSP_LiveprogTryPublish(d->liveprogAdapter,&candidate);
+    if(candidate)JDSP_LiveprogDiscard(d->liveprogAdapter,&candidate);
+    JDSP_LiveprogReclaim(d->liveprogAdapter,NULL);
+    if(error && capacity){
+        if(diagnostic.message[0])snprintf(error,capacity,"%s",diagnostic.message);
+        else if(result!=LIVEPROG_RUNTIME_OK)snprintf(error,capacity,"LiveProg runtime operation returned %d",result);
+        else error[0]='\0';
+    }
+    return offline_result(result,&diagnostic);
+}
+int LiveProgSetVariable(JamesDSPLib *d,const char *name,float value){
+    LiveProgParameterResult outcome=LIVEPROG_PARAMETER_REJECTED;
+    return JDSP_LiveprogSetParameter(d->liveprogAdapter,name,value,&outcome)==LIVEPROG_RUNTIME_OK && outcome==LIVEPROG_PARAMETER_APPLIED;
+}
+void LiveProgEnable(JamesDSPLib *d){JDSP_LiveprogSetEnabled(d->liveprogAdapter,1);}
+void LiveProgDisable(JamesDSPLib *d){JDSP_LiveprogSetEnabled(d->liveprogAdapter,0);}
+void LiveProgRefreshSampleRatePaused(JamesDSPLib *d,float rate){
+    LiveProgRuntimeFormat format={rate,d->workChannelCapacity,2};JDSP_LiveprogConfigure(d->liveprogAdapter,&format,0);
+}
+void LiveProgRefreshSampleRate(JamesDSPLib *d,float rate){LiveProgRefreshSampleRatePaused(d,rate);}

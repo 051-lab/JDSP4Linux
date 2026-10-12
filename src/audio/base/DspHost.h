@@ -7,8 +7,10 @@
 #include <memory>
 
 #include "EelVariable.h"
+#include "LiveprogCompletion.h"
 #include "Utils.h"
 
+class LiveprogControl;
 class BenchmarkWorker;
 class DspConfig;
 class QThread;
@@ -24,6 +26,9 @@ public:
         EelWriteOutputBuffer,
         ConvolverInfoChanged,
         PrintfWriteOutputBuffer,
+        EelOwnedCompletion,
+        EelParameterCompletion,
+        EelVariablesReady,
         BenchmarkDone
     };
 
@@ -37,6 +42,8 @@ public:
     void reloadLiveprog(DspConfig* config = nullptr);
     bool liveprogActive() const;
     std::vector<EelVariable> enumEelVariables();
+    void requestEelVariables();
+    /* Returns queue acceptance; EelParameterCompletion reports application. */
     bool manipulateEelVariable(const char *name, float value);
     void freezeLiveprogExecution(bool freeze);
     void runBenchmarks();
@@ -52,6 +59,7 @@ private:
        due to #defines and other global definitons that may conflict */
     void* _dsp; // JamesDSPLib*
     DspConfig* _cache;
+    std::unique_ptr<LiveprogControl> _liveprogControl;
 
     QThread* benchmarkThread;
     BenchmarkWorker* benchmarkWorker;

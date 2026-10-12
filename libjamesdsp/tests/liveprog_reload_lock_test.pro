@@ -11,3 +11,5 @@ LIBS += -L$$DSP_LIB_DIR -llibjamesdsp -lm -ldl -lpthread
 PRE_TARGETDEPS += $$DSP_LIB_DIR/liblibjamesdsp.a
 
 SOURCES += liveprog_reload_lock_test.c
+
+INCLUDEPATH += $$PWD/..

@@ -39,3 +39,9 @@ HEADERS += \
 
 QMAKE_CXXFLAGS += -fsanitize=address,undefined -fno-omit-frame-pointer
 QMAKE_LFLAGS += -fsanitize=address,undefined
+
+CONFIG += c++17
+DEFINES += NDEBUG
+QMAKE_CXXFLAGS += -fno-fast-math -fno-finite-math-only -fno-sanitize-recover=all
+
+include($$PWD/../audio/base/LiveprogControl.pri)

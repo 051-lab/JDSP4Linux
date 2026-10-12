@@ -108,7 +108,6 @@ SOURCES += \
     $$BASEPATH/Effects/eel2/numericSys/solvopt.c \
     $$BASEPATH/Effects/eel2/s_str.c \
     $$BASEPATH/Effects/eel2/y.tab.c \
-    $$BASEPATH/Effects/liveprogWrapper.c \
     $$BASEPATH/Effects/reverb.c \
     $$BASEPATH/Effects/stereoEnhancement.c \
     $$BASEPATH/Effects/vacuumTube.c \

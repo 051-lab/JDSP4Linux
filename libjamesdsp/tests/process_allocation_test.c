@@ -82,7 +82,6 @@ int main(int argc, char **argv)
     char error[256] = {};
     assert(LiveProgStringParser(jdsp, script, error, sizeof(error)) > 0);
     LiveProgEnable(jdsp);
-    jdsp->liveprogEnabled = 1;
 
     float *prepared_buffer = jdsp->tmpBuffer[0];
     const size_t prepared_block_size = jdsp->blockSizeMax;

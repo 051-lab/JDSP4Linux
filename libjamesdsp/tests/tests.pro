@@ -12,3 +12,5 @@ INCLUDEPATH += $$PWD/../subtree/Main/libjamesdsp/jni/jamesdsp/jdsp
 LIBS += -L$$DSP_LIB_DIR -llibjamesdsp -lm -ldl -lpthread
 
 SOURCES += liveprog_runtime_test.c
+
+INCLUDEPATH += $$PWD/..

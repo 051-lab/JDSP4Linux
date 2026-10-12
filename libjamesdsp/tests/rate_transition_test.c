@@ -8,13 +8,7 @@
 
 extern void JamesDSPProcess(JamesDSPLib *jdsp, size_t n);
 
-static float value(JamesDSPLib *jdsp, const char *name)
-{
-	LiveProg *pg = JamesDSPGetCurrentLiveProgForTests(jdsp);
-	float *var = pg && pg->vm ? NSEEL_VM_getvar(pg->vm, name) : 0;
-	assert(var);
-	return *var;
-}
+static float value(JamesDSPLib *jdsp,const char *name){float v;assert(JDSP_LiveprogGetVariable(jdsp->liveprogAdapter,name,&v)==LIVEPROG_RUNTIME_OK);return v;}
 
 static void *process_crossfeed(void *data)
 {

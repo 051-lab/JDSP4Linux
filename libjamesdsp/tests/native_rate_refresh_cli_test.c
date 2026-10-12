@@ -4,6 +4,8 @@
 #include <stdlib.h>
 
 #include "jdsp_header.h"
+#include "LiveprogLinuxAdapter.h"
+static float value(JamesDSPLib *d,const char *name){float v;assert(JDSP_LiveprogGetVariable(d->liveprogAdapter,name,&v)==LIVEPROG_RUNTIME_OK);return v;}
 
 int main(void)
 {
@@ -21,14 +23,13 @@ int main(void)
 	LiveProgEnable(jdsp);
 
 	JamesDSPSetSampleRate(jdsp, 44100.0f, 1);
-	LiveProg *pg = JamesDSPGetCurrentLiveProgForTests(jdsp);
-	float *rate = NSEEL_VM_getvar(pg->vm, "srate");
-	float *initialRate = NSEEL_VM_getvar(pg->vm, "initialRate");
-	assert(rate && initialRate);
+	float rate = value(jdsp,"srate");
+	float initialRate = value(jdsp,"initialRate");
+
 	assert(fabsf(jdsp->trueSampleRate - 44100.0f) < 0.1f);
 	assert(fabsf(jdsp->fs - 44100.0f) < 0.1f);
-	assert(fabsf(*rate - jdsp->fs) < 0.1f);
-	assert(fabsf(*initialRate - jdsp->fs) < 0.1f);
+	assert(fabsf(rate - jdsp->fs) < 0.1f);
+	assert(fabsf(initialRate - jdsp->fs) < 0.1f);
 	jdsp->tmpBuffer[0][0] = 0.0f;
 	jdsp->tmpBuffer[1][0] = 0.0f;
 	LiveProgProcess(jdsp, 1);
@@ -40,9 +41,8 @@ int main(void)
 		"position += 1; position >= delaySamples ? position = 0;\n";
 	assert(LiveProgStringParser(jdsp, delayProgram, error, sizeof(error)) > 0);
 	LiveProgEnable(jdsp);
-	pg = JamesDSPGetCurrentLiveProgForTests(jdsp);
-	float *delaySamples = NSEEL_VM_getvar(pg->vm, "delaySamples");
-	assert(delaySamples && *delaySamples == 44.0f);
+	float delaySamples = value(jdsp,"delaySamples");
+	assert(delaySamples == 44.0f);
 	for (size_t sample = 0; sample < 64; ++sample)
 	{
 		jdsp->tmpBuffer[0][sample] = sample == 0 ? 1.0f : 0.0f;
@@ -53,11 +53,10 @@ int main(void)
 		assert(fabsf(jdsp->tmpBuffer[0][sample] - (sample == 44 ? 1.0f : 0.0f)) < 0.0001f);
 
 	JamesDSPSetSampleRate(jdsp, 96000.0f, 0);
-	pg = JamesDSPGetCurrentLiveProgForTests(jdsp);
-	delaySamples = NSEEL_VM_getvar(pg->vm, "delaySamples");
+	delaySamples = value(jdsp,"delaySamples");
 	assert(fabsf(jdsp->trueSampleRate - 96000.0f) < 0.1f);
 	assert(fabsf(jdsp->fs - 48000.0f) < 0.1f);
-	assert(delaySamples && *delaySamples == 48.0f);
+	assert(delaySamples == 48.0f);
 	for (size_t sample = 0; sample < 64; ++sample)
 	{
 		jdsp->tmpBuffer[0][sample] = sample == 0 ? 1.0f : 0.0f;
@@ -77,11 +76,10 @@ int main(void)
 	for (size_t rateIndex = 0; rateIndex < 2; ++rateIndex)
 	{
 		JamesDSPSetSampleRate(jdsp, deviceRates[rateIndex], 0);
-		pg = JamesDSPGetCurrentLiveProgForTests(jdsp);
-		float *alpha = NSEEL_VM_getvar(pg->vm, "alpha");
-		assert(alpha);
+		float alpha = value(jdsp,"alpha");
+
 		const float expectedAlpha = expf(-6.283185307179586f * 1000.0f / internalRates[rateIndex]);
-		assert(fabsf(*alpha - expectedAlpha) < 0.000001f);
+		assert(fabsf(alpha - expectedAlpha) < 0.000001f);
 		for (size_t sample = 0; sample < 64; ++sample)
 		{
 			jdsp->tmpBuffer[0][sample] = sample == 0 ? 1.0f : 0.0f;

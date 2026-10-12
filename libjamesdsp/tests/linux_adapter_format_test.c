@@ -7,6 +7,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+extern void JamesDSPProcess(JamesDSPLib *,size_t);
+extern void JamesDSPProcessCheckBenchmarkReady(JamesDSPLib *,size_t);
 #define CHECK(c) do { if(!(c)){fprintf(stderr,"check failed: %s:%d: %s\n",__FILE__,__LINE__,#c);exit(1);} } while(0)
 static float variable(JamesDSPLib *d,const char *n){float v=-99;CHECK(JDSP_LiveprogGetVariable(d->liveprogAdapter,n,&v)==LIVEPROG_RUNTIME_OK);return v;}
 static LiveProgRuntimeInfo info(JamesDSPLib *d){LiveProgRuntimeInfo i;CHECK(JDSP_LiveprogGetInfo(d->liveprogAdapter,&i)==LIVEPROG_RUNTIME_OK);return i;}
@@ -54,5 +56,11 @@ int main(int argc,char **argv){
  CHECK(d->tmpBuffer[0]==old && d->trueSampleRate==48000);CHECK(__atomic_load_n(&d->processingReaders,__ATOMIC_SEQ_CST)==1);
  pthread_barrier_wait(&leave_callback);CHECK(pthread_join(callback,NULL)==0);CHECK(pthread_join(rate,NULL)==0);JamesDSPSetProcessingBarrierForTests(NULL,NULL);coherent(d,44100);pthread_barrier_destroy(&entered);pthread_barrier_destroy(&leave_callback);
 #endif
+ /* The engine must execute the attached shared slot at its LiveProg chain position. */
+ JamesDSPSetSampleRate(d,48000,0);
+ CHECK(JDSP_LiveprogPrepare(d->liveprogAdapter,"@sample\nspl0*=.25;spl1*=.5;\n",&candidate,&diagnostic)==LIVEPROG_RUNTIME_OK);
+ CHECK(JDSP_LiveprogTryPublish(d->liveprogAdapter,&candidate)==LIVEPROG_RUNTIME_OK);
+ d->tmpBuffer[0][0]=1;d->tmpBuffer[1][0]=1;JamesDSPProcess(d,1);CHECK(d->tmpBuffer[0][0]==.25f && d->tmpBuffer[1][0]==.5f);
+ d->tmpBuffer[0][0]=1;d->tmpBuffer[1][0]=1;JamesDSPProcessCheckBenchmarkReady(d,1);CHECK(d->tmpBuffer[0][0]==.25f && d->tmpBuffer[1][0]==.5f);
  JamesDSPFree(d);free(d);JamesDSPGlobalMemoryDeallocation();puts("Linux engine/runtime format transactions passed");return 0;
 }

@@ -5,12 +5,12 @@
 #include <string.h>
 
 #include "jdsp_header.h"
+#include "LiveprogLinuxAdapter.h"
 
-static float *variable(JamesDSPLib *jdsp, const char *name)
-{
-	LiveProg *pg = JamesDSPGetCurrentLiveProgForTests(jdsp);
-	return pg && pg->vm ? NSEEL_VM_getvar(pg->vm, name) : 0;
-}
+static float variable(JamesDSPLib *jdsp,const char *name){float v;assert(JDSP_LiveprogGetVariable(jdsp->liveprogAdapter,name,&v)==LIVEPROG_RUNTIME_OK);return v;}
+static int has_variable(JamesDSPLib *jdsp,const char *name){float v;return JDSP_LiveprogGetVariable(jdsp->liveprogAdapter,name,&v)==LIVEPROG_RUNTIME_OK;}
+static int enabled(JamesDSPLib *jdsp){LiveProgSlotInfo info;assert(JDSP_LiveprogGetSlotInfo(jdsp->liveprogAdapter,&info)==LIVEPROG_RUNTIME_OK);return info.enabled;}
+static uint64_t nonfinite(JamesDSPLib *jdsp){LiveProgProcessingStats stats;assert(JDSP_LiveprogGetStats(jdsp->liveprogAdapter,&stats)==LIVEPROG_RUNTIME_OK);return stats.nonfiniteSampleCount;}
 
 static int load_file(JamesDSPLib *jdsp, const char *path)
 {
@@ -180,17 +180,10 @@ int main(int argc, char **argv)
 	char error[256] = {};
 	assert(LiveProgStringParser(jdsp, valid, error, sizeof(error)) > 0);
 	LiveProgEnable(jdsp);
-	if (!jdsp->liveprogEnabled)
-	{
-		LiveProg *pg = JamesDSPGetCurrentLiveProgForTests(jdsp);
-		fprintf(stderr, "baseline enable failed: vmFs=%p compile=%d fs=%g vmRate=%g\n",
-			(void*)pg->vmFs, pg->compileSucessfully, jdsp->fs,
-			pg->vmFs ? *pg->vmFs : -1.0f);
-	}
-	assert(jdsp->liveprogEnabled);
-	assert(variable(jdsp, "blocks") && *variable(jdsp, "blocks") == 0);
+	assert(enabled(jdsp));
+	assert(has_variable(jdsp, "blocks") && variable(jdsp, "blocks") == 0);
 	LiveProgDisable(jdsp);
-	assert(!jdsp->liveprogEnabled);
+	assert(!enabled(jdsp));
 	jdsp->tmpBuffer[0][0] = 0.25f;
 	jdsp->tmpBuffer[1][0] = -0.5f;
 	JamesDSPProcess(jdsp, 1);
@@ -206,11 +199,11 @@ int main(int argc, char **argv)
 	LiveProgProcess(jdsp, 4);
 	assert(fabsf(jdsp->tmpBuffer[0][0] - 1.0f) < 0.0001f);
 	assert(fabsf(jdsp->tmpBuffer[1][0] - 2.0f) < 0.0001f);
-	assert(variable(jdsp, "blocks") && *variable(jdsp, "blocks") == 1);
-	assert(variable(jdsp, "seen") && *variable(jdsp, "seen") == 4);
-	assert(variable(jdsp, "samples") && *variable(jdsp, "samples") == 4);
+	assert(has_variable(jdsp, "blocks") && variable(jdsp, "blocks") == 1);
+	assert(has_variable(jdsp, "seen") && variable(jdsp, "seen") == 4);
+	assert(has_variable(jdsp, "samples") && variable(jdsp, "samples") == 4);
 	assert(LiveProgSetVariable(jdsp, "slider1", 2.0f));
-	assert(variable(jdsp, "gain") && *variable(jdsp, "gain") == 2.0f);
+	assert(has_variable(jdsp, "gain") && variable(jdsp, "gain") == 2.0f);
 	{
 		float left[77] = {0};
 		float right[77] = {0};
@@ -269,7 +262,7 @@ int main(int argc, char **argv)
 			JamesDSPSetSampleRate(jdsp, rates[rateIndex], 0);
 			assert(fabsf(jdsp->trueSampleRate - rates[rateIndex]) < 0.1f);
 			const float expectedVmRate = rates[rateIndex] > 48000.0f ? 48000.0f : rates[rateIndex];
-			assert(variable(jdsp, "srate") && fabsf(*variable(jdsp, "srate") - expectedVmRate) < 0.1f);
+			assert(has_variable(jdsp, "srate") && fabsf(variable(jdsp, "srate") - expectedVmRate) < 0.1f);
 			for (size_t i = 0; i < 32; ++i)
 			{
 				left[i] = (float)i / 32.0f;
@@ -291,22 +284,23 @@ int main(int argc, char **argv)
 	char invalid[] = "@init\ngain = 99;\n@sample\nspl0 = ;\n";
 	memset(error, 0, sizeof(error));
 	assert(LiveProgStringParser(jdsp, invalid, error, sizeof(error)) < 0);
-	assert(jdsp->liveprogEnabled);
-	assert(variable(jdsp, "gain") && fabsf(*variable(jdsp, "gain") - 1.0f) < 0.0001f);
+	assert(enabled(jdsp));
+	assert(has_variable(jdsp, "gain") && fabsf(variable(jdsp, "gain") - 1.0f) < 0.0001f);
 	jdsp->tmpBuffer[0][0] = 1.0f;
 	jdsp->tmpBuffer[1][0] = 2.0f;
 	LiveProgProcess(jdsp, 1);
 	assert(fabsf(jdsp->tmpBuffer[0][0] - 1.0f) < 0.0001f);
-	/* Rate refresh reruns @init; the final transition cycle and the process
-	 * after the rejected reload each execute @block once. */
-	assert(variable(jdsp, "blocks") && *variable(jdsp, "blocks") == 2);
+	/* The last effective-rate reset is 44.1k -> 48k. The 48k, 96k,
+	 * 48k backend cycles and post-rejection call execute four blocks;
+	 * capacity-only transitions preserve history. */
+	assert(has_variable(jdsp, "blocks") && variable(jdsp, "blocks") == 4);
 	char recovered[] =
 		"@init\n"
 		"gain = 3;\n"
 		"@sample\n"
 		"spl0 *= gain; spl1 *= gain;\n";
 	assert(LiveProgStringParser(jdsp, recovered, error, sizeof(error)) > 0);
-	assert(jdsp->liveprogEnabled);
+	assert(enabled(jdsp));
 	LiveProgEnable(jdsp);
 	jdsp->tmpBuffer[0][0] = 1.0f;
 	jdsp->tmpBuffer[1][0] = 1.0f;
@@ -330,7 +324,8 @@ int main(int argc, char **argv)
 	LiveProgProcess(jdsp, 1);
 	assert(fabsf(jdsp->tmpBuffer[0][0] - 0.398107f) < 0.0001f);
 	assert(!LiveProgSetVariable(jdsp, "dB", 0.0f));
-	assert(variable(jdsp, "dB") && fabsf(*variable(jdsp, "dB")) < 0.0001f);
+	/* RELOAD_REQUIRED leaves the live value and coefficient unchanged. */
+	assert(has_variable(jdsp, "dB") && fabsf(variable(jdsp, "dB") + 8.0f) < 0.0001f);
 	jdsp->tmpBuffer[0][0] = 1.0f;
 	jdsp->tmpBuffer[1][0] = 1.0f;
 	LiveProgProcess(jdsp, 1);
@@ -352,14 +347,14 @@ int main(int argc, char **argv)
 	jdsp->tmpBuffer[0][0] = 1.0f;
 	jdsp->tmpBuffer[1][0] = -1.0f;
 	LiveProgProcess(jdsp, 1);
-	assert(jdsp->liveprogNonFiniteSamples == 2);
+	assert(nonfinite(jdsp) == 2);
 	assert(jdsp->tmpBuffer[0][0] == 0.0f && jdsp->tmpBuffer[1][0] == 0.0f);
 
 	for (int i = 1; i < argc; ++i)
 	{
 		if (argv[i][0] == '-')
 			break;
-		const uint64_t nonFiniteBefore = jdsp->liveprogNonFiniteSamples;
+		const uint64_t nonFiniteBefore = nonfinite(jdsp);
 		assert(load_file(jdsp, argv[i]));
 		LiveProgEnable(jdsp);
 		exercise_stimuli(jdsp);
@@ -388,11 +383,11 @@ int main(int argc, char **argv)
 				JamesDSPSetSampleRate(jdsp, stftRates[rateIndex], 0);
 				assert(load_file(jdsp, argv[i]));
 				LiveProgEnable(jdsp);
-				assert(variable(jdsp, "srate") && fabsf(*variable(jdsp, "srate") - stftRates[rateIndex]) < 0.01f);
+				assert(has_variable(jdsp, "srate") && fabsf(variable(jdsp, "srate") - stftRates[rateIndex]) < 0.01f);
 				/* frameLen=2048, overlap=4, and tau=0.9 in nesInit. */
 				const float expectedSmoothing = expf(-(2048.0f / 2.0f / stftRates[rateIndex]) / 0.9f);
-				assert(variable(jdsp, "nes1.a") && fabsf(*variable(jdsp, "nes1.a") - expectedSmoothing) < 0.0001f);
-				assert(*variable(jdsp, "nes1.a") > 0.0f && *variable(jdsp, "nes1.a") < 1.0f);
+				assert(has_variable(jdsp, "nes1.a") && fabsf(variable(jdsp, "nes1.a") - expectedSmoothing) < 0.0001f);
+				assert(variable(jdsp, "nes1.a") > 0.0f && variable(jdsp, "nes1.a") < 1.0f);
 
 				/* Exercise the frame accumulator with deterministic step and sine
 				 * stimuli; output must remain finite and bounded by the input scale. */
@@ -490,29 +485,29 @@ int main(int argc, char **argv)
 		{
 			/* A slider update must execute @slider only; lifecycle counters
 			 * change only when a subsequent audio block is processed. */
-			assert(variable(jdsp, "block_count"));
-			assert(variable(jdsp, "sample_count"));
-			assert(variable(jdsp, "last_block_size"));
-			*variable(jdsp, "block_count") = 0.0f;
-			*variable(jdsp, "sample_count") = 0.0f;
-			*variable(jdsp, "last_block_size") = 0.0f;
+			assert(has_variable(jdsp, "block_count"));
+			assert(has_variable(jdsp, "sample_count"));
+			assert(has_variable(jdsp, "last_block_size"));
+			assert(LiveProgSetVariable(jdsp,"block_count",0));
+			assert(LiveProgSetVariable(jdsp,"sample_count",0));
+			assert(LiveProgSetVariable(jdsp,"last_block_size",0));
 			assert(LiveProgSetVariable(jdsp, "slider1", 2.0f));
-			assert(variable(jdsp, "gain") && fabsf(*variable(jdsp, "gain") - 2.0f) < 0.0001f);
-			assert(*variable(jdsp, "block_count") == 0.0f);
-			assert(*variable(jdsp, "sample_count") == 0.0f);
+			assert(has_variable(jdsp, "gain") && fabsf(variable(jdsp, "gain") - 2.0f) < 0.0001f);
+			assert(variable(jdsp, "block_count") == 0.0f);
+			assert(variable(jdsp, "sample_count") == 0.0f);
 			jdsp->tmpBuffer[0][0] = 1.0f;
 			jdsp->tmpBuffer[1][0] = -1.0f;
 			LiveProgProcess(jdsp, 1);
-			assert(*variable(jdsp, "block_count") == 1.0f);
-			assert(*variable(jdsp, "sample_count") == 1.0f);
-			assert(*variable(jdsp, "last_block_size") == 1.0f);
+			assert(variable(jdsp, "block_count") == 1.0f);
+			assert(variable(jdsp, "sample_count") == 1.0f);
+			assert(variable(jdsp, "last_block_size") == 1.0f);
 			assert(fabsf(jdsp->tmpBuffer[0][0] - 2.0f) < 0.0001f);
 			assert(fabsf(jdsp->tmpBuffer[1][0] + 2.0f) < 0.0001f);
 		}
-		if (jdsp->liveprogNonFiniteSamples != nonFiniteBefore)
+		if (nonfinite(jdsp) != nonFiniteBefore)
 			fprintf(stderr, "%s emitted %llu non-finite output sample(s) before host sanitization\n",
-				argv[i], (unsigned long long)(jdsp->liveprogNonFiniteSamples - nonFiniteBefore));
-		assert(jdsp->liveprogNonFiniteSamples == nonFiniteBefore);
+				argv[i], (unsigned long long)(nonfinite(jdsp) - nonFiniteBefore));
+		assert(nonfinite(jdsp) == nonFiniteBefore);
 	}
 
 	JamesDSPFree(jdsp);

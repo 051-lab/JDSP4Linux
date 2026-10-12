@@ -43,6 +43,8 @@ public slots:
     void handleMessage(DspHost::Message msg, std::any arg);
 
 signals:
+    void eelOwnedCompletion(LiveprogCompletion);
+    void eelParameterCompleted(LiveprogParameterCompletion);
     void eelCompilationStarted(const QString& scriptName);
     void eelCompilationFinished(int ret, const QString& retMsg, const QString& msg, const QString& scriptName, float initMs);
     void eelOutputReceived(const QString& output);
@@ -60,8 +62,7 @@ inline void IAudioService::reloadLiveprog()
 
 inline void IAudioService::enumerateLiveprogVariables()
 {
-    auto vars = this->host()->enumEelVariables();
-    emit eelVariablesEnumerated(vars);
+    this->host()->requestEelVariables();
 }
 
 inline void IAudioService::runBenchmarks()
@@ -73,6 +74,19 @@ inline void IAudioService::handleMessage(DspHost::Message msg, std::any value)
 {
     switch(msg)
     {
+    case DspHost::EelOwnedCompletion: {
+        auto result=std::any_cast<LiveprogCompletion>(value);
+        emit eelOwnedCompletion(result);
+        if(result.terminal==LiveprogCompletion::Published || result.terminal==LiveprogCompletion::Failed){
+            int ret=result.terminal==LiveprogCompletion::Published ? 1:(result.diagnostic.loadResult<0 ? result.diagnostic.loadResult:-7);
+            emit eelCompilationFinished(ret,ret>0 ? QStringLiteral("LiveProg published"):QStringLiteral("LiveProg failed"),QString::fromUtf8(result.diagnostic.message),result.path,float(result.durationMs));
+        }
+        break;
+    }
+    case DspHost::EelParameterCompletion:
+        emit eelParameterCompleted(std::any_cast<LiveprogParameterCompletion>(value));break;
+    case DspHost::EelVariablesReady:
+        emit eelVariablesEnumerated(std::any_cast<std::vector<EelVariable>>(value));break;
     case DspHost::EelCompilerResult: {
         auto args = std::any_cast<QList<QString>>(value);
         int ret = args[0].toInt();

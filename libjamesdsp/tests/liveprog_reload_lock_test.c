@@ -1,132 +1,41 @@
 #include <assert.h>
 #include <pthread.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <time.h>
-#include <unistd.h>
-
 #include "jdsp_header.h"
-
-typedef struct
-{
-	JamesDSPLib* dsp;
-	char* source;
-	int result;
-} ReloadArgs;
-
-static void* reloadThread(void* opaque)
-{
-	ReloadArgs* args = (ReloadArgs*)opaque;
-	char error[1024] = {};
-	args->result = LiveProgStringParser(args->dsp, args->source, error, sizeof(error));
-	return NULL;
+#include "LiveprogLinuxAdapter.h"
+typedef struct { JamesDSPLib *d;char *source;int result; } Reload;
+static pthread_barrier_t entered,leavePrepare,publicationEntered,leavePublication;
+static atomic_int holdPrepare,holdPhase,holdPublication,active,maximum;
+static void prepareBarrier(int phase,void *unused){
+ (void)unused;
+ if(phase==1){int n=atomic_fetch_add(&active,1)+1;if(n>atomic_load(&maximum))atomic_store(&maximum,n);}
+ if(phase==atomic_load(&holdPhase) && atomic_exchange(&holdPrepare,0)){pthread_barrier_wait(&entered);pthread_barrier_wait(&leavePrepare);}
+ if(phase==2)atomic_fetch_sub(&active,1);
 }
-
-static long elapsedMilliseconds(const struct timespec* start, const struct timespec* end)
-{
-	return (end->tv_sec - start->tv_sec) * 1000L +
-		(end->tv_nsec - start->tv_nsec) / 1000000L;
-}
-
-static int compareLongs(const void* left, const void* right)
-{
-	const long a = *(const long*)left;
-	const long b = *(const long*)right;
-	return (a > b) - (a < b);
-}
-
-int main(void)
-{
-	JamesDSPGlobalMemoryAllocation();
-	JamesDSPLib dsp = {};
-	JamesDSPInit(&dsp, 64, 48000.0f);
-
-	char first[] = "@init\ngain = 2;\n@sample\nspl0 *= gain; spl1 *= gain;\n";
-	char second[] = "@init\ngain = 3;\n@sample\nspl0 *= gain; spl1 *= gain;\n";
-	char error[1024] = {};
-	assert(LiveProgStringParser(&dsp, first, error, sizeof(error)) > 0);
-	LiveProgEnable(&dsp);
-
-	JamesDSPSetLiveProgLoadDelayForTests(250);
-	ReloadArgs args = {&dsp, second, 0};
-	pthread_t thread;
-	assert(pthread_create(&thread, NULL, reloadThread, &args) == 0);
-	while(!JamesDSPLiveProgLoadStartedForTests())
-		usleep(1000);
-
-	long latencyMs[64];
-	for(size_t measurement = 0; measurement < 64; ++measurement)
-	{
-		for(size_t i = 0; i < 64; ++i)
-		{
-			dsp.tmpBuffer[0][i] = 1.0f;
-			dsp.tmpBuffer[1][i] = 1.0f;
-		}
-		struct timespec start, end;
-		clock_gettime(CLOCK_MONOTONIC, &start);
-		jdsp_lock(&dsp);
-		LiveProgProcess(&dsp, 64);
-		jdsp_unlock(&dsp);
-		clock_gettime(CLOCK_MONOTONIC, &end);
-		latencyMs[measurement] = elapsedMilliseconds(&start, &end);
-		assert(latencyMs[measurement] < 100);
-	}
-	qsort(latencyMs, 64, sizeof(latencyMs[0]), compareLongs);
-	printf("callback latency max=%ldms p99=%ldms during slow reload\n",
-		latencyMs[63], latencyMs[63]);
-	assert(dsp.tmpBuffer[0][0] == 2.0f);
-	assert(dsp.tmpBuffer[1][0] == 2.0f);
-
-	assert(pthread_join(thread, NULL) == 0);
-	JamesDSPSetLiveProgLoadDelayForTests(0);
-	assert(args.result > 0);
-	for(size_t i = 0; i < 64; ++i)
-	{
-		dsp.tmpBuffer[0][i] = 1.0f;
-		dsp.tmpBuffer[1][i] = 1.0f;
-	}
-	jdsp_lock(&dsp);
-	LiveProgProcess(&dsp, 64);
-	jdsp_unlock(&dsp);
-	assert(dsp.tmpBuffer[0][0] == 3.0f);
-	assert(dsp.tmpBuffer[1][0] == 3.0f);
-
-	char parallel[] = "@init\ngain = 5;\n@sample\nspl0 *= gain; spl1 *= gain;\n";
-	JamesDSPSetLiveProgLoadDelayForTests(200);
-	ReloadArgs firstParallel = {&dsp, parallel, 0};
-	ReloadArgs secondParallel = {&dsp, parallel, 0};
-	pthread_t firstThread, secondThread;
-	assert(pthread_create(&firstThread, NULL, reloadThread, &firstParallel) == 0);
-	while(!JamesDSPLiveProgLoadStartedForTests())
-		usleep(1000);
-	assert(pthread_create(&secondThread, NULL, reloadThread, &secondParallel) == 0);
-	assert(pthread_join(firstThread, NULL) == 0);
-	assert(pthread_join(secondThread, NULL) == 0);
-	assert(firstParallel.result > 0 && secondParallel.result > 0);
-	assert(JamesDSPLiveProgMaxConcurrentLoadsForTests() == 1);
-	JamesDSPSetLiveProgLoadDelayForTests(0);
-
-	char stale[] = "@init\ngain = 4;\n@sample\nspl0 *= gain; spl1 *= gain;\n";
-	JamesDSPSetLiveProgLoadDelayForTests(250);
-	ReloadArgs staleArgs = {&dsp, stale, 0};
-	assert(pthread_create(&thread, NULL, reloadThread, &staleArgs) == 0);
-	while(!JamesDSPLiveProgLoadStartedForTests())
-		usleep(1000);
-	JamesDSPSetSampleRate(&dsp, 44100.0f, 0);
-	assert(pthread_join(thread, NULL) == 0);
-	JamesDSPSetLiveProgLoadDelayForTests(0);
-	assert(staleArgs.result < 0);
-	for(size_t i = 0; i < 64; ++i)
-	{
-		dsp.tmpBuffer[0][i] = 1.0f;
-		dsp.tmpBuffer[1][i] = 1.0f;
-	}
-	jdsp_lock(&dsp);
-	LiveProgProcess(&dsp, 64);
-	jdsp_unlock(&dsp);
-	assert(dsp.tmpBuffer[0][0] == 5.0f);
-	assert(dsp.tmpBuffer[1][0] == 5.0f);
-
-	JamesDSPFree(&dsp);
-	JamesDSPGlobalMemoryDeallocation();
-	return 0;
+static void publishBarrier(LiveProgRuntimeResult result,void *unused){(void)unused;if(result==LIVEPROG_RUNTIME_BUSY && atomic_exchange(&holdPublication,0)){pthread_barrier_wait(&publicationEntered);pthread_barrier_wait(&leavePublication);}}
+static void *reload(void *p){Reload *r=p;char error[256];r->result=LiveProgStringParser(r->d,r->source,error,sizeof(error));return NULL;}
+static void audio(JamesDSPLib *d,float expected){for(int i=0;i<64;i++){d->tmpBuffer[0][i]=1;d->tmpBuffer[1][i]=1;}struct timespec start,end;clock_gettime(CLOCK_MONOTONIC,&start);LiveProgProcess(d,64);clock_gettime(CLOCK_MONOTONIC,&end);long ms=(end.tv_sec-start.tv_sec)*1000+(end.tv_nsec-start.tv_nsec)/1000000;assert(ms<100);assert(d->tmpBuffer[0][0]==expected && d->tmpBuffer[1][0]==expected);}
+static int offlineOutcome(int r){return r==1 || r==JDSP_LIVEPROG_OFFLINE_BUSY || r==JDSP_LIVEPROG_OFFLINE_STALE;}
+int main(void){
+ JamesDSPGlobalMemoryAllocation();JamesDSPLib d={0};JamesDSPInit(&d,64,48000);
+ char first[]="@init\ngain=2;\n@sample\nspl0*=gain;spl1*=gain;\n",second[]="@init\ngain=3;\n@sample\nspl0*=gain;spl1*=gain;\n",parallel[]="@init\ngain=5;\n@sample\nspl0*=gain;spl1*=gain;\n";char error[256];
+ assert(LiveProgStringParser(&d,first,error,sizeof(error))==1);LiveProgEnable(&d);
+ pthread_barrier_init(&entered,NULL,2);pthread_barrier_init(&leavePrepare,NULL,2);pthread_barrier_init(&publicationEntered,NULL,2);pthread_barrier_init(&leavePublication,NULL,2);
+ JDSP_LiveprogSetPrepareBarrierForTests(d.liveprogAdapter,prepareBarrier,NULL);
+ atomic_store(&holdPhase,1);atomic_store(&holdPrepare,1);Reload a={&d,second,0},b={&d,parallel,0};pthread_t ta,tb;
+ assert(pthread_create(&ta,NULL,reload,&a)==0);pthread_barrier_wait(&entered);
+ for(int i=0;i<64;i++){audio(&d,2);}
+ assert(pthread_create(&tb,NULL,reload,&b)==0);pthread_barrier_wait(&leavePrepare);
+ assert(pthread_join(ta,NULL)==0 && pthread_join(tb,NULL)==0);assert(offlineOutcome(a.result) && offlineOutcome(b.result));assert(atomic_load(&maximum)==1 && atomic_load(&active)==0);
+ assert(LiveProgStringParser(&d,parallel,error,sizeof(error))==1);audio(&d,5);
+ /* Offline parser is one attempt: held processing admission returns BUSY and
+  * discards its candidate even when a format transition follows preparation. */
+ atomic_store(&holdPhase,2);atomic_store(&holdPrepare,1);atomic_store(&holdPublication,1);JDSP_LiveprogSetPublishBarrierForTests(d.liveprogAdapter,publishBarrier,NULL);
+ a=(Reload){&d,second,0};assert(pthread_create(&ta,NULL,reload,&a)==0);pthread_barrier_wait(&entered);assert(JDSP_LiveprogAcquireForTests(d.liveprogAdapter)==LIVEPROG_RUNTIME_OK);pthread_barrier_wait(&leavePrepare);pthread_barrier_wait(&publicationEntered);
+ assert(JDSP_LiveprogReleaseForTests(d.liveprogAdapter)==LIVEPROG_RUNTIME_OK);JamesDSPSetSampleRate(&d,44100,0);pthread_barrier_wait(&leavePublication);assert(pthread_join(ta,NULL)==0);assert(a.result==JDSP_LIVEPROG_OFFLINE_BUSY);audio(&d,5);
+ JDSP_LiveprogSetPrepareBarrierForTests(d.liveprogAdapter,NULL,NULL);JDSP_LiveprogSetPublishBarrierForTests(d.liveprogAdapter,NULL,NULL);
+ pthread_barrier_destroy(&entered);pthread_barrier_destroy(&leavePrepare);pthread_barrier_destroy(&publicationEntered);pthread_barrier_destroy(&leavePublication);
+ JamesDSPFree(&d);JamesDSPGlobalMemoryDeallocation();puts("Serialized preparation/bounded callback/offline BUSY passed");return 0;
 }

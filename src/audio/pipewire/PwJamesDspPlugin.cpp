@@ -58,6 +58,8 @@ PwJamesDspPlugin::~PwJamesDspPlugin() {
 #ifdef DEBUG_FPE
   feenableexcept(FE_ALL_EXCEPT & ~FE_INEXACT);
 #endif
+  delete _host;
+  _host = nullptr;
   JamesDSPFree(this->dsp);
   JamesDSPGlobalMemoryDeallocation();
 #ifdef DEBUG_FPE

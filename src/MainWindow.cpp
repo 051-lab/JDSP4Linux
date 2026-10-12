@@ -315,13 +315,16 @@ MainWindow::MainWindow(IAudioService* audioService,
         connect(ui->liveprog, &LiveprogSelectionWidget::liveprogVariableChanged, this,
                 [this](const QString& name, float value) {
                     const QByteArray nameUtf8 = name.toUtf8();
-                    if (!_audioService->host()->manipulateEelVariable(nameUtf8.constData(), value))
-                        _audioService->reloadLiveprog();
+                    _audioService->host()->manipulateEelVariable(nameUtf8.constData(), value);
                 });
         connect(_eelEditor, &EELEditor::executionRequested, this,
                 [this](const QString& path) {
                     ui->liveprog->updateFromEelEditor(path);
                 });
+        connect(_audioService,&IAudioService::eelParameterCompleted,this,[this](LiveprogParameterCompletion result){
+            if(result.runtimeResult!=LIVEPROG_RUNTIME_OK || result.parameterResult==LIVEPROG_PARAMETER_REJECTED)
+                ui->info->setAnimatedText(tr("LiveProg parameter '%1' was rejected").arg(result.name));
+        });
         connect(ui->liveprog, &LiveprogSelectionWidget::unitLabelUpdateRequested, ui->info, qOverload<const QString&>(&FadingLabel::setAnimatedText));
         // Couple the embedded script IDE, otherwise the Edit-script button is dead (null editor guard)
         ui->liveprog->coupleIDE(_eelEditor);

@@ -403,6 +403,15 @@ void processing_resume(JamesDSPLib *jdsp)
 	__atomic_store_n(&jdsp->processingPaused, 0, __ATOMIC_SEQ_CST);
 }
 
+/* Standalone compatibility calls also protect the actual work spans. Nested
+ * engine calls reuse the whole-engine reader already admitted by the wrapper. */
+void LiveProgProcess(JamesDSPLib *d,size_t frames)
+{
+    if(!processing_read_enter(d))return;
+    LiveProgAudioBlock block={d->tmpBuffer[0],d->tmpBuffer[1],frames,d->workChannelCapacity};
+    JDSP_LiveprogProcess(d->liveprogAdapter,&block);
+    processing_read_leave(d);
+}
 void JamesDSPReallocateBlock(JamesDSPLib *jdsp,size_t n)
 {
     processing_pause(jdsp);
@@ -520,8 +529,7 @@ void JamesDSPProcess(JamesDSPLib *jdsp, size_t n)
 		DDCProcess(jdsp, n);
 	jdsp_unlock(jdsp);
 	// Live programmable
-	if (jdsp->liveprogEnabled)
-		LiveProgProcess(jdsp, n);
+	LiveProgProcess(jdsp, n);
 	// BS2B
 	/* The enabled flag and the selected convolver are one publication unit.
 	 * Read both under the same mutex CrossfeedEnable/CrossfeedDisable use;
@@ -587,8 +595,7 @@ void JamesDSPProcessCheckBenchmarkReady(JamesDSPLib *jdsp, size_t n)
 		DDCProcess(jdsp, n);
 	jdsp_unlock(jdsp);
 	// Live programmable
-	if (jdsp->liveprogEnabled)
-		LiveProgProcess(jdsp, n);
+	LiveProgProcess(jdsp, n);
 	// BS2B
 	jdsp_lock(jdsp);
 	if (jdsp->crossfeedEnabled)
@@ -1352,7 +1359,6 @@ void JamesDSPSetSampleRate(JamesDSPLib *jdsp, float new_sample_rate, int forceRe
 	jdsp->trueSampleRate = new_sample_rate;
 	jdsp->fs = newFs;
 	jdsp->enableASRC = newEnableASRC;
-	LiveProgRefreshSampleRatePaused(jdsp, jdsp->fs);
 	if (newEnableASRC)
 	{
 		const unsigned int asrc_taps = 32;

@@ -44,6 +44,8 @@ JamesDspElement::JamesDspElement() : FilterElement("jamesdsp", "jamesdsp")
 
 JamesDspElement::~JamesDspElement()
 {
+    delete _host;
+    _host = nullptr;
     setPrintfStdOutHandler(nullptr, nullptr);
 }
 

@@ -397,22 +397,6 @@ typedef struct
 	float mix, minusMix, gain;
 } stereoEnhancement;
 #undef JDSP_ALIGNAS_TYPE
-typedef struct LiveProgVariableOverride
-{
-	char name[NSEEL_MAX_VARIABLE_NAMELEN + 1];
-	float value;
-	struct LiveProgVariableOverride *next;
-} LiveProgVariableOverride;
-typedef struct
-{
-	NSEEL_VMCTX vm;
-	NSEEL_CODEHANDLE codehandleInit, codehandleSlider, codehandleBlock, codehandleProcess;
-	float *vmFs, *samplesBlock, *input1, *input2;
-	LiveProgVariableOverride *hostOverrides;
-	struct LiveProg *retiredNext;
-	int compileSucessfully;
-    int active;
-} LiveProg;
 typedef struct
 {
 	double b0, b1, b2, a1, a2;
@@ -548,14 +532,8 @@ typedef struct dspsys
 	Convolver1D conv;
 	// Live programmable effect
 	struct JDSP_LiveprogAdapter *liveprogAdapter;
-	int liveprogEnabled;
-	size_t liveprogNonFiniteSamples;
-	LiveProg eel;
-	/* Liveprog generations are published atomically.  The callback only reads
-	 * the current generation; retired generations remain owned by the control
-	 * side until JamesDSPFree, after processing admission is closed. */
-	LiveProg *liveProgCurrent;
-	LiveProg *liveProgRetired;
+	/* The facade owns the shared slot, reusable processing lease and control
+	 * admission. Retired programs are reclaimed on serialized control. */
 	// Arbitrary magnitude response
 	int arbitraryMagEnabled, arbMagForceRefresh;
 	arbitraryMagnitude arbMag;
@@ -607,10 +585,6 @@ extern void JamesDSPSetBufferAllocationFailureForTests(int fail);
 extern void JamesDSPSetProcessingBarrierForTests(void (*barrier)(JamesDSPLib *, void *), void *data);
 extern void JamesDSPSetRefreshCallCountForTests(size_t count);
 extern size_t JamesDSPGetRefreshCallCountForTests(void);
-extern void JamesDSPSetLiveProgLoadDelayForTests(int delayMs);
-extern int JamesDSPLiveProgLoadStartedForTests(void);
-extern int JamesDSPLiveProgMaxConcurrentLoadsForTests(void);
-extern LiveProg *JamesDSPGetCurrentLiveProgForTests(JamesDSPLib *jdsp);
 #endif
 extern void JamesDSP_Load_benchmark(double *_c0, double *_c1);
 extern void JamesDSP_Save_benchmark(double *_c0, double *_c1);
@@ -663,6 +637,8 @@ extern void VacuumTubeSetGain(JamesDSPLib *jdsp, double dbGain);
 extern void VacuumTubeProcess(JamesDSPLib *jdsp, size_t n);
 // Live programmable effect
 extern const char* checkErrorCode(int errCode);
+/* Offline single-attempt parser outcomes; production reload is queued in Qt. */
+enum { JDSP_LIVEPROG_OFFLINE_BUSY=-10,JDSP_LIVEPROG_OFFLINE_STALE=-11,JDSP_LIVEPROG_OFFLINE_CLOSED=-12 };
 extern void LiveProgConstructor(JamesDSPLib *jdsp);
 extern void LiveProgDestructor(JamesDSPLib *jdsp);
 extern int LiveProgStringParser(JamesDSPLib *jdsp, char *eelCode, char *errorBuffer, size_t errorBufferSize);

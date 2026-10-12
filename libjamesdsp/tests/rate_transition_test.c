@@ -4,6 +4,7 @@
 #include <stdlib.h>
 
 #include "jdsp_header.h"
+#include "LiveprogLinuxAdapter.h"
 
 extern void JamesDSPProcess(JamesDSPLib *jdsp, size_t n);
 
@@ -46,6 +47,11 @@ int main(void)
 	JamesDSPLib *jdsp = calloc(1, sizeof(*jdsp));
 	JamesDSPGlobalMemoryAllocation();
 	JamesDSPInit(jdsp, 128, 48000.0f);
+    LiveProgRuntimeInfo runtimeFormat;
+    assert(jdsp->liveprogAdapter);
+    assert(JDSP_LiveprogGetInfo(jdsp->liveprogAdapter,&runtimeFormat)==LIVEPROG_RUNTIME_OK);
+    assert(runtimeFormat.format.effectiveRate==48000 && runtimeFormat.format.frameCapacity==130);
+    assert(jdsp->workChannelCapacity==130);
 	float gateInputLeft[4] = {0.25f, 0.0f, 0.0f, 0.0f};
 	float gateInputRight[4] = {-0.25f, 0.0f, 0.0f, 0.0f};
 	float gateOutputLeft[4] = {9.0f, 9.0f, 9.0f, 9.0f};

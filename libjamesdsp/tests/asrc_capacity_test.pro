@@ -12,3 +12,5 @@ LIBS += -L$$DSP_LIB_DIR -llibjamesdsp -lm -ldl -lpthread
 PRE_TARGETDEPS += $$DSP_LIB_DIR/liblibjamesdsp.a
 
 SOURCES += asrc_capacity_test.c
+
+INCLUDEPATH += $$PWD/..

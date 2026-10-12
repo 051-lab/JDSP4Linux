@@ -364,31 +364,6 @@ static int LiveProgLoadCode(LiveProg *pg, float sampleRate, const char *codeText
 	return 1;
 }
 
-const char* checkErrorCode(int errCode)
-{
-	switch (errCode)
-	{
-	case -1:
-		return "Syntax error at @init section";
-	case -2:
-		return "@sample section not found";
-	case -3:
-		return "Syntax error at @sample section";
-	case -4:
-		return "Syntax error at @slider section";
-	case -5:
-		return "Syntax error at @block section";
-	case -6:
-		return "Duplicate LiveProg section";
-	case -7:
-		return "Failed to allocate LiveProg source sections";
-	case -8:
-		return "Unsupported or malformed LiveProg section";
-	default:
-		return "No syntax errors detected";
-	}
-}
-
 int LiveProgStringParser(JamesDSPLib *jdsp, char *eelCode, char *errorBuffer, size_t errorBufferSize)
 {
 	if (!jdsp || !eelCode)

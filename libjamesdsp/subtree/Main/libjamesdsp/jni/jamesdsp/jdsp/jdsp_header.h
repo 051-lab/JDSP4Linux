@@ -547,6 +547,7 @@ typedef struct dspsys
 	int convolverEnabled;
 	Convolver1D conv;
 	// Live programmable effect
+	struct JDSP_LiveprogAdapter *liveprogAdapter;
 	int liveprogEnabled;
 	size_t liveprogNonFiniteSamples;
 	LiveProg eel;
@@ -561,7 +562,7 @@ typedef struct dspsys
 	// Output limiter
 	float postGain;
 	JLimiter limiter;
-	size_t blockSize, blockSizeMax, pw2BlockMemSize;
+	size_t blockSize, blockSizeMax, pw2BlockMemSize, workChannelCapacity;
 	/* Callback admission/quiescence gate for control-side buffer/rate changes.
 	 * Accessed only with compiler atomic builtins in jdspController.c. */
 	uint32_t processingReaders, processingPaused;
@@ -603,6 +604,7 @@ extern void JamesDSPReallocateBlock(JamesDSPLib *jdsp, size_t blockSizeMax);
 extern void JamesDSPRefreshConvolutions(JamesDSPLib *jdsp, char refreshAll);
 #ifdef JDSP_TEST_HOOKS
 extern void JamesDSPSetBufferAllocationFailureForTests(int fail);
+extern void JamesDSPSetProcessingBarrierForTests(void (*barrier)(JamesDSPLib *, void *), void *data);
 extern void JamesDSPSetRefreshCallCountForTests(size_t count);
 extern size_t JamesDSPGetRefreshCallCountForTests(void);
 extern void JamesDSPSetLiveProgLoadDelayForTests(int delayMs);

@@ -11,6 +11,7 @@
 #include "Effects/eel2/dr_flac.h"
 #include "Effects/eel2/ns-eel.h"
 #include "jdsp_header.h"
+#include "LiveprogLinuxAdapter.h"
 #define TAG "EffectDSPMain"
 #include "PrintfStdOutExtension.h"
 
@@ -295,35 +296,52 @@ static int calculate_buffer_layout(size_t blockSize, double ratio, size_t *workC
 	*totalCapacity = capacity * 4 + ring * 2;
 	return 1;
 }
-static int allocate_buffer_layout(JamesDSPLib *jdsp, size_t blockSize, int enableASRC, double ratio)
+typedef struct {
+    float *buffer;
+    size_t blockSize,workCapacity,ringCapacity;
+    int enableASRC;
+} JDSP_BufferLayout;
+static int prepare_buffer_layout(size_t blockSize,int enableASRC,double ratio,JDSP_BufferLayout *out)
 {
-	size_t workCapacity, ringCapacity, totalCapacity;
-	if (!calculate_buffer_layout(blockSize, enableASRC ? ratio : 1.0, &workCapacity, &ringCapacity, &totalCapacity) ||
-		totalCapacity > SIZE_MAX / sizeof(float))
-		return 0;
+    size_t workCapacity,ringCapacity,totalCapacity;
+    if(!calculate_buffer_layout(blockSize,enableASRC ? ratio:1.0,&workCapacity,&ringCapacity,&totalCapacity) ||
+       totalCapacity>SIZE_MAX/sizeof(float))return 0;
 #ifdef JDSP_TEST_HOOKS
-	if (fail_next_buffer_allocation)
-	{
-		fail_next_buffer_allocation = 0;
-		return 0;
-	}
+    if(fail_next_buffer_allocation){fail_next_buffer_allocation=0;return 0;}
 #endif
-	float *buffer = (float *)malloc(totalCapacity * sizeof(float));
-	if (!buffer)
-		return 0;
-	float *oldBuffer = jdsp->tmpBuffer[0];
-	jdsp->blockSizeMax = blockSize;
-	jdsp->pw2BlockMemSize = enableASRC ? ringCapacity : 0;
-	jdsp->tmpBuffer[0] = buffer;
-	jdsp->tmpBuffer[1] = buffer + workCapacity;
-	jdsp->tmpBuffer[2] = buffer + workCapacity * 2;
-	jdsp->tmpBuffer[3] = buffer + workCapacity * 3;
-	jdsp->tmpBuffer[4] = enableASRC ? buffer + workCapacity * 4 : 0;
-	jdsp->tmpBuffer[5] = enableASRC ? buffer + workCapacity * 4 + ringCapacity : 0;
-	if (oldBuffer)
-		free(oldBuffer);
-	return 1;
+    float *buffer=malloc(totalCapacity*sizeof(float));if(!buffer)return 0;
+    *out=(JDSP_BufferLayout){buffer,blockSize,workCapacity,ringCapacity,enableASRC};return 1;
 }
+static void discard_buffer_layout(JDSP_BufferLayout *layout)
+{
+    free(layout->buffer);layout->buffer=NULL;
+}
+static void commit_buffer_layout(JamesDSPLib *jdsp,JDSP_BufferLayout *layout)
+{
+    float *old=jdsp->tmpBuffer[0];
+    jdsp->blockSizeMax=layout->blockSize;
+    jdsp->workChannelCapacity=layout->workCapacity;
+    jdsp->pw2BlockMemSize=layout->enableASRC ? layout->ringCapacity:0;
+    for(size_t i=0;i<4;i++)jdsp->tmpBuffer[i]=layout->buffer+layout->workCapacity*i;
+    jdsp->tmpBuffer[4]=layout->enableASRC ? layout->buffer+layout->workCapacity*4:NULL;
+    jdsp->tmpBuffer[5]=layout->enableASRC ? layout->buffer+layout->workCapacity*4+layout->ringCapacity:NULL;
+    layout->buffer=NULL;free(old);
+}
+/* Initialization has no published runtime yet; transitions use staging below. */
+static int allocate_buffer_layout(JamesDSPLib *jdsp,size_t blockSize,int enableASRC,double ratio)
+{
+    JDSP_BufferLayout layout={0};
+    if(!prepare_buffer_layout(blockSize,enableASRC,ratio,&layout))return 0;
+    commit_buffer_layout(jdsp,&layout);return 1;
+}
+#ifdef JDSP_TEST_HOOKS
+static void (*processingBarrier)(JamesDSPLib *,void *);
+static void *processingBarrierData;
+void JamesDSPSetProcessingBarrierForTests(void (*barrier)(JamesDSPLib *,void *),void *data)
+{
+    processingBarrier=barrier;processingBarrierData=data;
+}
+#endif
 /* Processing never waits for the control thread. A rate/block transition
  * closes admission, lets existing callbacks leave, performs replacement on
  * the control thread, then reopens admission. New callbacks take the bounded
@@ -350,6 +368,9 @@ static int processing_read_enter(JamesDSPLib *jdsp)
 	}
 	processingLeaseOwner = jdsp;
 	processingLeaseDepth = 1;
+#ifdef JDSP_TEST_HOOKS
+	if(processingBarrier)processingBarrier(jdsp,processingBarrierData);
+#endif
 	return 1;
 }
 
@@ -382,20 +403,20 @@ void processing_resume(JamesDSPLib *jdsp)
 	__atomic_store_n(&jdsp->processingPaused, 0, __ATOMIC_SEQ_CST);
 }
 
-void JamesDSPReallocateBlock(JamesDSPLib *jdsp, size_t n)
+void JamesDSPReallocateBlock(JamesDSPLib *jdsp,size_t n)
 {
-	processing_pause(jdsp);
-	double ratio = (double)jdsp->fs / (double)jdsp->trueSampleRate;
-	if (!allocate_buffer_layout(jdsp, n, jdsp->enableASRC, ratio))
-	{
-		processing_resume(jdsp);
-		return;
-	}
-	jdsp->blockSize = n;
-	/* This API is a control/setup boundary. Prepare all block-size-dependent
-	 * effect state here so processing entries remain bounded and setup-free. */
-	JamesDSPRefreshConvolutions(jdsp, 1);
-	processing_resume(jdsp);
+    processing_pause(jdsp);
+    JDSP_BufferLayout layout={0};
+    if(!jdsp->liveprogAdapter || !prepare_buffer_layout(n,jdsp->enableASRC,
+            (double)jdsp->fs/(double)jdsp->trueSampleRate,&layout)){
+        processing_resume(jdsp);return;
+    }
+    LiveProgRuntimeFormat format={jdsp->fs,layout.workCapacity,2};
+    if(JDSP_LiveprogConfigure(jdsp->liveprogAdapter,&format,0)!=LIVEPROG_RUNTIME_OK){
+        discard_buffer_layout(&layout);processing_resume(jdsp);return;
+    }
+    commit_buffer_layout(jdsp,&layout);jdsp->blockSize=n;
+    JamesDSPRefreshConvolutions(jdsp,1);processing_resume(jdsp);
 }
 static int ensure_processing_capacity(JamesDSPLib *jdsp, size_t n)
 {
@@ -404,7 +425,7 @@ static int ensure_processing_capacity(JamesDSPLib *jdsp, size_t n)
 	 * quantum is bypassed by the format wrapper's bounded silence policy. */
 	if (!processing_read_enter(jdsp))
 		return 0;
-	if (jdsp->blockSizeMax >= n && jdsp->tmpBuffer[0] && jdsp->tmpBuffer[1])
+	if (jdsp->liveprogAdapter && jdsp->blockSizeMax >= n && jdsp->tmpBuffer[0] && jdsp->tmpBuffer[1])
 		return 1;
 	processing_read_leave(jdsp);
 	return 0;
@@ -1231,6 +1252,8 @@ void JamesDSPInit(JamesDSPLib *jdsp, int n, float sample_rate)
 		if (!allocate_buffer_layout(jdsp, n, 0, 1.0))
 			return;
 	}
+	jdsp->liveprogAdapter=JDSP_LiveprogCreate(jdsp->fs,jdsp->workChannelCapacity);
+	if(!jdsp->liveprogAdapter)return;
 	// Init IO control
 	JLimiterInit(jdsp);
 	JLimiterSetCoefficients(jdsp, -(double)(FLT_EPSILON * 10.0f), 100.0);
@@ -1292,7 +1315,7 @@ void JamesDSPSetSampleRate(JamesDSPLib *jdsp, float new_sample_rate, int forceRe
 	if (!is_supported_sample_rate(new_sample_rate))
 		return;
 	processing_pause(jdsp);
-	if (jdsp->trueSampleRate == new_sample_rate)
+	if (jdsp->trueSampleRate == new_sample_rate && !forceRefresh)
 	{
 		processing_resume(jdsp);
 		return;
@@ -1309,15 +1332,18 @@ void JamesDSPSetSampleRate(JamesDSPLib *jdsp, float new_sample_rate, int forceRe
 		else
 			newFs = 48000;
 	}
-	jdsp_lock(jdsp);
-	const float oldFs = jdsp->fs;
-	if (!allocate_buffer_layout(jdsp, jdsp->blockSizeMax, newEnableASRC,
-		(double)newFs / (double)new_sample_rate))
-	{
-		jdsp_unlock(jdsp);
-		processing_resume(jdsp);
-		return;
-	}
+    const float oldFs=jdsp->fs;
+    JDSP_BufferLayout layout={0};
+    if(!jdsp->liveprogAdapter || !prepare_buffer_layout(jdsp->blockSizeMax,newEnableASRC,
+            (double)newFs/(double)new_sample_rate,&layout)){
+        processing_resume(jdsp);return;
+    }
+    LiveProgRuntimeFormat format={newFs,layout.workCapacity,2};
+    if(JDSP_LiveprogConfigure(jdsp->liveprogAdapter,&format,forceRefresh)!=LIVEPROG_RUNTIME_OK){
+        discard_buffer_layout(&layout);processing_resume(jdsp);return;
+    }
+    jdsp_lock(jdsp);
+    commit_buffer_layout(jdsp,&layout);
 	if (jdsp->enableASRC)
 	{
 		FreeIntegerASRCHandler(&jdsp->asrc[0]);
@@ -1363,7 +1389,11 @@ void JamesDSPSetSampleRate(JamesDSPLib *jdsp, float new_sample_rate, int forceRe
 }
 void JamesDSPFree(JamesDSPLib *jdsp)
 {
-	processing_pause(jdsp);
+    processing_pause(jdsp);
+    if(jdsp->liveprogAdapter){
+        JDSP_LiveprogBeginClose(jdsp->liveprogAdapter);
+        if(JDSP_LiveprogDestroy(&jdsp->liveprogAdapter)!=LIVEPROG_RUNTIME_OK)return;
+    }
 	jdsp_lock(jdsp);
 	StereoEnhancementDestructor(jdsp);
 	CompressorDestructor(jdsp);

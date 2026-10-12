@@ -7,6 +7,7 @@
 #include <math.h>
 
 #include "jdsp_header.h"
+#include "LiveprogLinuxAdapter.h"
 
 extern void JamesDSPProcess(JamesDSPLib *jdsp, size_t n);
 extern void JamesDSPSetBufferAllocationFailureForTests(int fail);
@@ -71,6 +72,11 @@ int main(int argc, char **argv)
     JamesDSPLib *jdsp = calloc(1, sizeof(*jdsp));
     assert(jdsp != NULL);
     JamesDSPInit(jdsp, 128, 48000.0f);
+    LiveProgRuntimeInfo runtimeFormat;
+    assert(jdsp->liveprogAdapter);
+    assert(JDSP_LiveprogGetInfo(jdsp->liveprogAdapter,&runtimeFormat)==LIVEPROG_RUNTIME_OK);
+    assert(runtimeFormat.format.effectiveRate==48000 && runtimeFormat.format.frameCapacity==130);
+    assert(jdsp->workChannelCapacity==130);
 
     char script[] = "@init\ngain = 1;\n@sample\nspl0 *= gain; spl1 *= gain;\n";
     char error[256] = {};

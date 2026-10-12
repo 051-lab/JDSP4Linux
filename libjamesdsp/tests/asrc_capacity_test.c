@@ -5,6 +5,7 @@
 #include <stdlib.h>
 
 #include "jdsp_header.h"
+#include "LiveprogLinuxAdapter.h"
 
 extern void JamesDSPSetBufferAllocationFailureForTests(int fail);
 
@@ -34,6 +35,11 @@ int main(void)
 	assert(jdsp);
 	JamesDSPGlobalMemoryAllocation();
 	JamesDSPInit(jdsp, 128, 48000.0f);
+    LiveProgRuntimeInfo runtimeFormat;
+    assert(jdsp->liveprogAdapter);
+    assert(JDSP_LiveprogGetInfo(jdsp->liveprogAdapter,&runtimeFormat)==LIVEPROG_RUNTIME_OK);
+    assert(runtimeFormat.format.effectiveRate==48000 && runtimeFormat.format.frameCapacity==130);
+    assert(jdsp->workChannelCapacity==130);
 	float *initial_buffer = jdsp->tmpBuffer[0];
 	JamesDSPSetSampleRate(jdsp, 0.0f, 0);
 	assert(jdsp->trueSampleRate == 48000.0f);

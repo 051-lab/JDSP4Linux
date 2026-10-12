@@ -1,4 +1,5 @@
 INCLUDEPATH += $$PWD
+include($$PWD/LiveprogControl.pri)
 
 HEADERS += \
     $$PWD/AppNode.h \

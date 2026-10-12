@@ -11,6 +11,8 @@ typedef struct JDSP_LiveprogAdapter JDSP_LiveprogAdapter;
 JDSP_LiveprogAdapter *JDSP_LiveprogCreate(float rate,size_t capacity);
 LiveProgRuntimeResult JDSP_LiveprogPrepare(JDSP_LiveprogAdapter *,const char *,LiveProgCandidate **,LiveProgDiagnostic *);
 LiveProgRuntimeResult JDSP_LiveprogTryPublish(JDSP_LiveprogAdapter *,LiveProgCandidate **);
+/* Replacement intent changes only on successful publication, with admission closed. */
+LiveProgRuntimeResult JDSP_LiveprogTryPublishConfigured(JDSP_LiveprogAdapter *,LiveProgCandidate **,int configured);
 LiveProgRuntimeResult JDSP_LiveprogDiscard(JDSP_LiveprogAdapter *,LiveProgCandidate **);
 LiveProgRuntimeResult JDSP_LiveprogConfigure(JDSP_LiveprogAdapter *,const LiveProgRuntimeFormat *,int force);
 LiveProgAudioBlockResult JDSP_LiveprogProcess(JDSP_LiveprogAdapter *,const LiveProgAudioBlock *);
@@ -29,6 +31,8 @@ LiveProgRuntimeResult JDSP_LiveprogDestroy(JDSP_LiveprogAdapter **);
 LiveProgRuntimeResult JDSP_LiveprogAcquireForTests(JDSP_LiveprogAdapter *);
 LiveProgRuntimeResult JDSP_LiveprogReleaseForTests(JDSP_LiveprogAdapter *);
 LiveProgRuntimeResult JDSP_LiveprogSetRevisionForTests(JDSP_LiveprogAdapter *,uint64_t);
+/* Test-only observer runs after publication releases native locks. Set only quiescent. */
+void JDSP_LiveprogSetPublishBarrierForTests(JDSP_LiveprogAdapter *,void (*)(LiveProgRuntimeResult,void *),void *);
 void JDSP_LiveprogSetPrepareBarrierForTests(JDSP_LiveprogAdapter *,void (*)(int,void *),void *);
 #endif
 #ifdef __cplusplus

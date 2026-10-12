@@ -14,6 +14,8 @@ struct JDSP_LiveprogAdapter {
 #ifdef JDSP_TEST_HOOKS
     void (*prepareBarrier)(int,void *);
     void *barrierData;
+    void (*publishBarrier)(LiveProgRuntimeResult,void *);
+    void *publishBarrierData;
 #endif
 };
 static LiveProgRuntimeResult lock_control(JDSP_LiveprogAdapter *a) {
@@ -62,7 +64,7 @@ LiveProgRuntimeResult JDSP_LiveprogPrepare(JDSP_LiveprogAdapter *a,const char *s
 #endif
     pthread_mutex_unlock(&a->control);return result;
 }
-LiveProgRuntimeResult JDSP_LiveprogTryPublish(JDSP_LiveprogAdapter *a,LiveProgCandidate **candidate) {
+static LiveProgRuntimeResult try_publish(JDSP_LiveprogAdapter *a,LiveProgCandidate **candidate,int configured) {
     if(!a)return LIVEPROG_RUNTIME_INVALID;
     int locked=pthread_mutex_trylock(&a->control);if(locked)return locked==EBUSY ? LIVEPROG_RUNTIME_BUSY : LIVEPROG_RUNTIME_FAILED;
     unsigned int expected=0;LiveProgRuntimeResult result;
@@ -70,7 +72,8 @@ LiveProgRuntimeResult JDSP_LiveprogTryPublish(JDSP_LiveprogAdapter *a,LiveProgCa
         result=expected&ADAPTER_CLOSED ? LIVEPROG_RUNTIME_CLOSED : LIVEPROG_RUNTIME_BUSY;
     else {
         LiveProgRuntimeInfo info;LiveProgSlotInfo slot;
-        int enabled=a->configuredEnabled && !a->frozen;
+        int accepted=configured<0 ? a->configuredEnabled:!!configured;
+        int enabled=accepted && !a->frozen;
         if(!candidate || !*candidate)result=LIVEPROG_RUNTIME_INVALID;
         else if((result=LiveProgRuntimeGetInfo(a->runtime,&info))==LIVEPROG_RUNTIME_OK &&
                 (result=LiveProgRuntimeGetSlotInfo(a->runtime,0,&slot))==LIVEPROG_RUNTIME_OK){
@@ -79,12 +82,22 @@ LiveProgRuntimeResult JDSP_LiveprogTryPublish(JDSP_LiveprogAdapter *a,LiveProgCa
             else {
                 result=LiveProgRuntimePublish(a->runtime,candidate);
                 if(result==LIVEPROG_RUNTIME_OK)result=LiveProgRuntimeSetEnabled(a->runtime,0,enabled);
+                if(result==LIVEPROG_RUNTIME_OK)a->configuredEnabled=accepted;
             }
         }
         atomic_fetch_and_explicit(&a->admission,~ADAPTER_CONTROL,memory_order_release);
     }
-    pthread_mutex_unlock(&a->control);return result;
+#ifdef JDSP_TEST_HOOKS
+    void (*barrier)(LiveProgRuntimeResult,void *)=a->publishBarrier;void *data=a->publishBarrierData;
+#endif
+    pthread_mutex_unlock(&a->control);
+#ifdef JDSP_TEST_HOOKS
+    if(barrier)barrier(result,data);
+#endif
+    return result;
 }
+LiveProgRuntimeResult JDSP_LiveprogTryPublish(JDSP_LiveprogAdapter *a,LiveProgCandidate **c){return try_publish(a,c,-1);}
+LiveProgRuntimeResult JDSP_LiveprogTryPublishConfigured(JDSP_LiveprogAdapter *a,LiveProgCandidate **c,int configured){return try_publish(a,c,!!configured);}
 LiveProgRuntimeResult JDSP_LiveprogDiscard(JDSP_LiveprogAdapter *a,LiveProgCandidate **c) {
     LiveProgRuntimeResult result=lock_control(a);if(result!=LIVEPROG_RUNTIME_OK)return result;
     result=LiveProgCandidateDiscard(c);pthread_mutex_unlock(&a->control);return result;
@@ -136,6 +149,9 @@ LiveProgRuntimeResult JDSP_LiveprogDestroy(JDSP_LiveprogAdapter **out){
 LiveProgRuntimeResult JDSP_LiveprogAcquireForTests(JDSP_LiveprogAdapter *a){return a ? acquire(a) : LIVEPROG_RUNTIME_INVALID;}
 LiveProgRuntimeResult JDSP_LiveprogReleaseForTests(JDSP_LiveprogAdapter *a){return a ? release(a) : LIVEPROG_RUNTIME_INVALID;}
 LiveProgRuntimeResult JDSP_LiveprogSetRevisionForTests(JDSP_LiveprogAdapter *a,uint64_t revision){CONTROL_CALL(LiveProgRuntimeSetRevisionForTests(a->runtime,revision));}
+void JDSP_LiveprogSetPublishBarrierForTests(JDSP_LiveprogAdapter *a,void (*barrier)(LiveProgRuntimeResult,void *),void *data){
+    if(lock_control(a)!=LIVEPROG_RUNTIME_OK)return;a->publishBarrier=barrier;a->publishBarrierData=data;pthread_mutex_unlock(&a->control);
+}
 void JDSP_LiveprogSetPrepareBarrierForTests(JDSP_LiveprogAdapter *a,void (*barrier)(int,void *),void *data){
     if(lock_control(a)!=LIVEPROG_RUNTIME_OK)return;a->prepareBarrier=barrier;a->barrierData=data;pthread_mutex_unlock(&a->control);
 }

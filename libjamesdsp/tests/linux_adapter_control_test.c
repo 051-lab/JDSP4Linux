@@ -41,6 +41,16 @@ int main(int argc,char **argv){
  JDSP_LiveprogAdapter *b=JDSP_LiveprogCreate(48000,128);CHECK(b);CHECK(JDSP_LiveprogSetEnabled(b,1)==LIVEPROG_RUNTIME_OK);CHECK(JDSP_LiveprogSetRevisionForTests(b,UINT64_MAX-1)==LIVEPROG_RUNTIME_OK);
  LiveProgCandidate *c=NULL;LiveProgDiagnostic d;CHECK(JDSP_LiveprogPrepare(b,source,&c,&d)==LIVEPROG_RUNTIME_OK);CHECK(JDSP_LiveprogTryPublish(b,&c)==LIVEPROG_RUNTIME_REJECTED);CHECK(c);CHECK(JDSP_LiveprogGetSlotInfo(b,&slot)==LIVEPROG_RUNTIME_OK);CHECK(!slot.loaded);CHECK(JDSP_LiveprogDiscard(b,&c)==LIVEPROG_RUNTIME_OK);CHECK(JDSP_LiveprogBeginClose(b)==LIVEPROG_RUNTIME_OK);CHECK(JDSP_LiveprogDestroy(&b)==LIVEPROG_RUNTIME_OK);
 #endif
+ /* A replacement's enable intent commits only with its candidate. */
+ CHECK(JDSP_LiveprogSetEnabled(a,1)==LIVEPROG_RUNTIME_OK);publish(a,source);
+ LiveProgCandidate *replacement=NULL;LiveProgDiagnostic replacementDiagnostic;
+ CHECK(JDSP_LiveprogPrepare(a,"@sample\nspl0=;\n",&replacement,&replacementDiagnostic)==LIVEPROG_RUNTIME_FAILED);CHECK(!replacement);audio(a,.459375,1,1);
+ CHECK(JDSP_LiveprogPrepare(a,source,&replacement,&replacementDiagnostic)==LIVEPROG_RUNTIME_OK);
+#ifdef JDSP_TEST_HOOKS
+ CHECK(JDSP_LiveprogAcquireForTests(a)==LIVEPROG_RUNTIME_OK);CHECK(JDSP_LiveprogTryPublishConfigured(a,&replacement,0)==LIVEPROG_RUNTIME_BUSY);CHECK(replacement);CHECK(JDSP_LiveprogReleaseForTests(a)==LIVEPROG_RUNTIME_OK);audio(a,.459375,2,1);
+#endif
+ CHECK(JDSP_LiveprogTryPublishConfigured(a,&replacement,0)==LIVEPROG_RUNTIME_OK);CHECK(!replacement);audio(a,1,-1,0);
+ publish(a,source);audio(a,1,-1,0);
  CHECK(JDSP_LiveprogBeginClose(a)==LIVEPROG_RUNTIME_OK);required=567;CHECK(JDSP_LiveprogCopyVariables(a,untouched,count,&required)==LIVEPROG_RUNTIME_CLOSED);CHECK(required==567);
  CHECK(JDSP_LiveprogDestroy(&a)==LIVEPROG_RUNTIME_OK);CHECK(!a);
  int found=0;for(size_t i=0;i<count;i++)if(strcmp(owned[i].name,"gain")==0){CHECK(owned[i].value==.5f);found=1;}CHECK(found);free(owned);free(untouched);

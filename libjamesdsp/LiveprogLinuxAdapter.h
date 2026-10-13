@@ -33,6 +33,7 @@ LiveProgRuntimeResult JDSP_LiveprogReleaseForTests(JDSP_LiveprogAdapter *);
 LiveProgRuntimeResult JDSP_LiveprogSetRevisionForTests(JDSP_LiveprogAdapter *,uint64_t);
 /* Test-only observer runs after publication releases native locks. Set only quiescent. */
 void JDSP_LiveprogSetPublishBarrierForTests(JDSP_LiveprogAdapter *,void (*)(LiveProgRuntimeResult,void *),void *);
+void JDSP_LiveprogSetReleaseBarrierForTests(JDSP_LiveprogAdapter *,void (*)(void *),void *);
 void JDSP_LiveprogSetPrepareBarrierForTests(JDSP_LiveprogAdapter *,void (*)(int,void *),void *);
 #endif
 #ifdef __cplusplus

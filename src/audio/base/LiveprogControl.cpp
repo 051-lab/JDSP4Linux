@@ -16,10 +16,10 @@
 #include <optional>
 
 namespace {
-template<class T> struct Outcome { T value;bool terminal=false; };
+template<class T> struct Outcome { T value;bool terminal=false;quint64 sourceRequestId=0; };
 struct ControlState {
     QMutex identity;
-    quint64 lastId=0,latest=0;
+    quint64 lastId=0,latest=0,publishedId=0;
     bool closed=false;
     std::map<quint64,Outcome<LiveprogCompletion>> reloads;
     std::map<quint64,Outcome<LiveprogParameterCompletion>> parameters;
@@ -47,8 +47,21 @@ public:
         connect(timer,&QTimer::timeout,this,[this]{pump();});
     }
     void submit(Source source) {
+        source.duration.start();
+        bool closed,obsolete;
+        {
+            QMutexLocker lock(&state->identity);
+            closed=state->closed;obsolete=state->latest!=source.value.requestId;
+        }
+        // Reentrant reloadStarted can post newer B before outer A.
+        // Completing obsolete A must leave the current pending request owned.
+        if(closed || obsolete){
+            complete(std::move(source),closed?LiveprogCompletion::Closed:LiveprogCompletion::Superseded,
+                     closed?LIVEPROG_RUNTIME_CLOSED:LIVEPROG_RUNTIME_STALE);
+            return;
+        }
         if(pending)finish(LiveprogCompletion::Superseded,LIVEPROG_RUNTIME_STALE);
-        source.duration.start();pending=std::move(source);pump();
+        pending=std::move(source);pump();
     }
     void command(std::function<bool()> f) { commands.push_back(std::move(f));pump(); }
     void parameter(LiveprogParameterCompletion value) {
@@ -56,7 +69,7 @@ public:
             auto result=JDSP_LiveprogSetParameter(adapter,value.name.toUtf8().constData(),value.value,&value.parameterResult);
             if(result==LIVEPROG_RUNTIME_BUSY)return false;
             value.runtimeResult=result;
-            {QMutexLocker lock(&state->identity);auto &out=state->parameters.at(value.requestId);out={value,true};}
+            {QMutexLocker lock(&state->identity);auto &out=state->parameters.at(value.requestId);out={value,true,state->publishedId};}
             QMetaObject::invokeMethod(owner,[o=owner,id=value.requestId]{o->deliverParameter(id);},Qt::QueuedConnection);
             return true;
         });
@@ -106,12 +119,19 @@ private:
         if(closed || obsolete){finish(closed?LiveprogCompletion::Closed:LiveprogCompletion::Superseded,closed?LIVEPROG_RUNTIME_CLOSED:LIVEPROG_RUNTIME_STALE);return true;}
         return false;
     }
-    void finish(LiveprogCompletion::Terminal terminal,int result) {
-        auto value=pending->value;value.terminal=terminal;value.runtimeResult=result;value.durationMs=pending->duration.nsecsElapsed()/1e6;
-        if(pending->candidate)JDSP_LiveprogDiscard(adapter,&pending->candidate);
-        pending.reset();JDSP_LiveprogReclaim(adapter,nullptr);
+    void complete(Source source,LiveprogCompletion::Terminal terminal,int result) {
+        auto value=std::move(source.value);
+        value.terminal=terminal;value.runtimeResult=result;
+        value.durationMs=source.duration.nsecsElapsed()/1e6;
+        if(source.candidate)JDSP_LiveprogDiscard(adapter,&source.candidate);
+        JDSP_LiveprogReclaim(adapter,nullptr);
         {QMutexLocker lock(&state->identity);state->reloads.at(value.requestId)={value,true};}
         QMetaObject::invokeMethod(owner,[o=owner,id=value.requestId]{o->deliverReload(id);},Qt::QueuedConnection);
+    }
+    void finish(LiveprogCompletion::Terminal terminal,int result) {
+        Source source=std::move(*pending);
+        pending.reset();
+        complete(std::move(source),terminal,result);
     }
     void pump() {
         timer->stop();
@@ -136,7 +156,7 @@ private:
             closed=state->closed;obsolete=state->latest!=pending->value.requestId;
             result=closed?LIVEPROG_RUNTIME_CLOSED:obsolete?LIVEPROG_RUNTIME_STALE:
                 JDSP_LiveprogTryPublishConfigured(adapter,&pending->candidate,pending->configured);
-            if(result==LIVEPROG_RUNTIME_OK){state->loaded=true;state->configured=pending->configured;state->publishedPath=pending->value.path;}
+            if(result==LIVEPROG_RUNTIME_OK){state->loaded=true;state->configured=pending->configured;state->publishedPath=pending->value.path;state->publishedId=pending->value.requestId;}
         }
         if(closed || obsolete){finish(closed?LiveprogCompletion::Closed:LiveprogCompletion::Superseded,result);return;}
         if(result==LIVEPROG_RUNTIME_BUSY){timer->start();return;}
@@ -204,13 +224,29 @@ void LiveprogControl::deliverReload(quint64 id) {
     emit reloadFinished(value);
 }
 void LiveprogControl::deliverParameter(quint64 id) {
-    LiveprogParameterCompletion value;QString path;
-    {QMutexLocker lock(&d->state->identity);auto found=d->state->parameters.find(id);if(found==d->state->parameters.end() || !found->second.terminal)return;
-        value=std::move(found->second.value);d->state->parameters.erase(found);path=d->state->publishedPath;}
+    LiveprogParameterCompletion value;
+    QString path;
+    quint64 sourceId;
+    {
+        QMutexLocker lock(&d->state->identity);
+        auto found=d->state->parameters.find(id);
+        if(found==d->state->parameters.end() || !found->second.terminal)return;
+        value=std::move(found->second.value);
+        sourceId=found->second.sourceRequestId;
+        d->state->parameters.erase(found);
+        path=d->state->publishedPath;
+    }
     QPointer<LiveprogControl> guard(this);
     emit parameterFinished(value);
-    if(guard && !d->stopped && value.runtimeResult==LIVEPROG_RUNTIME_OK && value.parameterResult==LIVEPROG_PARAMETER_RELOAD_REQUIRED)
-        requestReload(path,d->state->configured.load());
+    if(!guard || d->stopped || value.runtimeResult!=LIVEPROG_RUNTIME_OK ||
+       value.parameterResult!=LIVEPROG_PARAMETER_RELOAD_REQUIRED)return;
+    {
+        QMutexLocker lock(&d->state->identity);
+        // A fallback belongs to the program that produced this outcome.
+        // Explicit selection before delivery or during the signal wins.
+        if(!sourceId || d->state->publishedId!=sourceId || d->state->latest!=sourceId)return;
+    }
+    requestReload(path,d->state->configured.load());
 }
 void LiveprogControl::deliverVariables(std::vector<EelVariable> value) {
     if(d->stopped)return;
@@ -225,6 +261,13 @@ void LiveprogControl::shutdown() {
     {QMutexLocker lock(&d->state->identity);for(auto &e:d->state->reloads)if(!e.second.terminal){e.second.value.terminal=LiveprogCompletion::Closed;e.second.value.runtimeResult=LIVEPROG_RUNTIME_CLOSED;e.second.terminal=true;}}
     std::vector<quint64> reloads,parameters;
     {QMutexLocker lock(&d->state->identity);for(const auto &e:d->state->reloads)reloads.push_back(e.first);for(const auto &e:d->state->parameters)parameters.push_back(e.first);}
-    for(auto id:reloads)deliverReload(id);
-    for(auto id:parameters)deliverParameter(id);
+    QPointer<LiveprogControl> guard(this);
+    for(auto id:reloads){
+        if(!guard)return;
+        guard->deliverReload(id);
+    }
+    for(auto id:parameters){
+        if(!guard)return;
+        guard->deliverParameter(id);
+    }
 }

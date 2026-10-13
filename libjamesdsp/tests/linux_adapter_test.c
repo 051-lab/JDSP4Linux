@@ -24,6 +24,13 @@ static void fill(float *l,float *r,size_t n){for(size_t i=0;i<n;i++){l[i]=1;r[i]
 static LiveProgAudioBlockResult process(JDSP_LiveprogAdapter *a,float *l,float *r,size_t n,size_t writable){LiveProgAudioBlock b={l,r,n,writable};track=1;LiveProgAudioBlockResult result=JDSP_LiveprogProcess(a,&b);track=0;CHECK(allocations==0 && frees==0 && locks==0);return result;}
 #ifdef JDSP_TEST_HOOKS
 static pthread_barrier_t entered,release_prepare;
+static pthread_barrier_t release_entered,finish_release;
+static void release_barrier(void *p){CHECK(p==&release_entered);pthread_barrier_wait(&release_entered);pthread_barrier_wait(&finish_release);}
+static void *audio_release_thread(void *p){
+ float left[2]={1,77},right[2]={1,88};LiveProgAudioBlock block={left,right,1,2};
+ CHECK(JDSP_LiveprogProcess(p,&block)==LIVEPROG_BLOCK_PROCESSED);CHECK(left[0]==.5f && left[1]==77);return NULL;
+}
+
 static void barrier(int phase,void *p){CHECK(p==&entered);if(phase==1){pthread_barrier_wait(&entered);pthread_barrier_wait(&release_prepare);}}
 static void *prepare_thread(void *p){LiveProgCandidate *c=NULL;LiveProgDiagnostic d;CHECK(JDSP_LiveprogPrepare(p,"@sample\nspl0*=2;",&c,&d)==LIVEPROG_RUNTIME_OK);CHECK(JDSP_LiveprogDiscard(p,&c)==LIVEPROG_RUNTIME_OK);return NULL;}
 #endif
@@ -59,6 +66,18 @@ int main(int argc,char **argv){
  CHECK(JDSP_LiveprogBeginClose(a)==LIVEPROG_RUNTIME_OK);
 #endif
  size_t reclaimed=0;CHECK(JDSP_LiveprogReclaim(a,&reclaimed)==LIVEPROG_RUNTIME_OK);CHECK(JDSP_LiveprogDestroy(&a)==LIVEPROG_RUNTIME_OK);CHECK(!a);
+#ifdef JDSP_TEST_HOOKS
+ /* Core lease release is not yet the facade's final storage access. */
+ a=JDSP_LiveprogCreate(48000,128);CHECK(a);publish(a,"@sample\nspl0*=.5;\n");CHECK(JDSP_LiveprogSetEnabled(a,1)==LIVEPROG_RUNTIME_OK);
+ pthread_barrier_init(&release_entered,NULL,2);pthread_barrier_init(&finish_release,NULL,2);
+ JDSP_LiveprogSetReleaseBarrierForTests(a,release_barrier,&release_entered);
+ pthread_t audio_thread;CHECK(pthread_create(&audio_thread,NULL,audio_release_thread,a)==0);pthread_barrier_wait(&release_entered);
+ CHECK(JDSP_LiveprogBeginClose(a)==LIVEPROG_RUNTIME_OK);JDSP_LiveprogAdapter *closing=a;
+ CHECK(JDSP_LiveprogDestroy(&a)==LIVEPROG_RUNTIME_BUSY);CHECK(a==closing);
+ pthread_barrier_wait(&finish_release);CHECK(pthread_join(audio_thread,NULL)==0);
+ CHECK(JDSP_LiveprogDestroy(&a)==LIVEPROG_RUNTIME_OK);CHECK(!a);
+ pthread_barrier_destroy(&release_entered);pthread_barrier_destroy(&finish_release);
+#endif
  /* Positive controls ensure linker allocation/lock probes are active. */
  track=1;void *p=__wrap_malloc(7);__wrap_free(p);pthread_mutex_t m=PTHREAD_MUTEX_INITIALIZER;__wrap_pthread_mutex_lock(&m);pthread_mutex_unlock(&m);track=0;CHECK(allocations==1 && frees==1 && locks==1);pthread_mutex_destroy(&m);
  puts("Linux adapter audio/lifetime behavior passed");return 0;

@@ -6,6 +6,7 @@
 #include <QSemaphore>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTimer>
 #include <atomic>
 #include <cmath>
 #include <cstdio>
@@ -19,10 +20,84 @@ static void barrier(int phase,void *p){auto &g=*static_cast<Gate*>(p);if(phase==
 static void publicationBarrier(LiveProgRuntimeResult result,void *p){auto &g=*static_cast<Gate*>(p);if(result==LIVEPROG_RUNTIME_BUSY && g.armed.exchange(false)){g.entered.release();CHECK(g.leave.tryAcquire(1,5000));}}
 static void audio(JDSP_LiveprogAdapter *a,float gain,bool processed=true){float l[2]={1,77},r[2]={1,88};LiveProgAudioBlock b={l,r,1,2};auto result=JDSP_LiveprogProcess(a,&b);if(result!=(processed?LIVEPROG_BLOCK_PROCESSED:LIVEPROG_BLOCK_BYPASSED))fprintf(stderr,"audio result=%d expected processed=%d gain=%g\n",int(result),int(processed),double(gain));CHECK(result==(processed?LIVEPROG_BLOCK_PROCESSED:LIVEPROG_BLOCK_BYPASSED));CHECK(std::fabs(l[0]-gain)<1e-6);CHECK(l[1]==77 && r[1]==88);}
 static void destroy(JDSP_LiveprogAdapter *a){CHECK(JDSP_LiveprogBeginClose(a)==LIVEPROG_RUNTIME_OK);CHECK(JDSP_LiveprogDestroy(&a)==LIVEPROG_RUNTIME_OK);}
+// Parameter fallback belongs to its originating published source, never a newer selection.
+static void parameterSourceOrdering(const QString &path, bool reentrant) {
+ auto *a=JDSP_LiveprogCreate(48000,128);CHECK(a);
+ {
+  LiveprogControl control(a);QList<LiveprogCompletion> done;int parameters=0;quint64 selected=0;
+  QObject::connect(&control,&LiveprogControl::reloadFinished,&control,[&](LiveprogCompletion c){done.append(c);});
+  write(path,"@init\ngain=.5;\n@sample\nspl0*=gain;\n");
+  control.requestReload(path,true);until([&]{return done.size()==1;});audio(a,.5);
+  const QString replacement=path+".replacement";
+  write(replacement,"@init\ngain=.75;\n@sample\nspl0*=gain;\n");
+  Gate preparation;JDSP_LiveprogSetPrepareBarrierForTests(a,barrier,&preparation);
+  QObject::connect(&control,&LiveprogControl::parameterFinished,&control,[&](LiveprogParameterCompletion c){
+   CHECK(c.parameterResult==LIVEPROG_PARAMETER_RELOAD_REQUIRED);++parameters;
+   if(reentrant){
+    selected=control.requestReload(replacement,true);
+    CHECK(preparation.entered.tryAcquire(1,5000));
+    QTimer::singleShot(0,&control,[&]{preparation.leave.release();});
+   }
+  });
+  CHECK(control.requestParameter("gain",.625));
+  if(!reentrant){
+   selected=control.requestReload(replacement,true);
+   CHECK(preparation.entered.tryAcquire(1,5000));
+   until([&]{return parameters==1;});
+   preparation.leave.release();
+  }
+  until([&]{for(const auto &c:done)if(c.requestId==selected)return true;return false;});
+  for(const auto &c:done)if(c.requestId==selected)CHECK(c.terminal==LiveprogCompletion::Published);
+  QTest::qWait(20);CHECK(parameters==1 && done.size()==2);CHECK(done.back().requestId==selected);audio(a,.75);
+  JDSP_LiveprogSetPrepareBarrierForTests(a,nullptr,nullptr);control.shutdown();
+ }
+ destroy(a);
+}
+// Completion handlers may delete the sender; shutdown must not resume member access.
+static void shutdownListenerDeletion(const QString &path, int kind) {
+ auto *a=JDSP_LiveprogCreate(48000,128);CHECK(a);
+ auto *control=new LiveprogControl(a);int published=0,callbacks=0;QObject observer;
+ QObject::connect(control,&LiveprogControl::reloadFinished,&observer,[&](LiveprogCompletion c){if(c.terminal==LiveprogCompletion::Published)++published;});
+ write(path,"@init\ngain=.5;\n@sample\nspl0*=gain;\n");control->requestReload(path,true);until([&]{return published==1;});
+ CHECK(JDSP_LiveprogAcquireForTests(a)==LIVEPROG_RUNTIME_OK);
+ auto remove=[&]{++callbacks;CHECK(callbacks==1);auto *closing=control;control=nullptr;delete closing;};
+ QObject::connect(control,&LiveprogControl::reloadFinished,&observer,[&](LiveprogCompletion){remove();});
+ QObject::connect(control,&LiveprogControl::parameterFinished,&observer,[&](LiveprogParameterCompletion){remove();});
+ if(kind==0){CHECK(control->requestReload(path,true));CHECK(control->requestReload(path,true));}
+ if(kind==1){CHECK(control->requestReload(path,true));CHECK(control->requestParameter("gain",.75));}
+ if(kind==2){CHECK(control->requestParameter("gain",.75));CHECK(control->requestParameter("gain",.625));}
+ control->shutdown();CHECK(!control && callbacks==1);QTest::qWait(20);CHECK(callbacks==1);
+ CHECK(JDSP_LiveprogReleaseForTests(a)==LIVEPROG_RUNTIME_OK);destroy(a);
+}
+// A reentrant newer start reaches the worker first; obsolete A cannot displace it.
+static void reentrantReloadStarted(const QString &path) {
+ auto *a=JDSP_LiveprogCreate(48000,128);CHECK(a);
+ {
+  LiveprogControl control(a);QList<LiveprogCompletion> done;bool submitted=false;quint64 selected=0;
+  write(path,"@sample\nspl0*=.5;\n");const QString replacement=path+".start";
+  write(replacement,"@sample\nspl0*=.75;\n");
+  QObject::connect(&control,&LiveprogControl::reloadFinished,&control,[&](LiveprogCompletion c){done.append(c);});
+  QObject::connect(&control,&LiveprogControl::reloadStarted,&control,[&](quint64,QString){
+   if(!submitted){submitted=true;selected=control.requestReload(replacement,true);}
+  });
+  CHECK(JDSP_LiveprogAcquireForTests(a)==LIVEPROG_RUNTIME_OK);
+  const auto obsolete=control.requestReload(path,true);CHECK(obsolete && selected>obsolete);
+  until([&]{return !done.isEmpty();});
+  CHECK(done.size()==1 && done[0].requestId==obsolete && done[0].terminal==LiveprogCompletion::Superseded);
+  CHECK(JDSP_LiveprogReleaseForTests(a)==LIVEPROG_RUNTIME_OK);
+  until([&]{return done.size()==2;});CHECK(done[1].requestId==selected && done[1].terminal==LiveprogCompletion::Published);
+  QTest::qWait(20);CHECK(done.size()==2);audio(a,.75);control.shutdown();
+ }
+ destroy(a);
+}
 int main(int argc,char **argv){
  QCoreApplication app(argc,argv);if(app.arguments().contains("--intentional-failure"))CHECK(false);
  QTemporaryDir dir;CHECK(dir.isValid());const QString path=dir.filePath("source.eel");
  const QByteArray source="// UTF-8: \xc3\xa9\n@init\r\ngain=.5;\r\n@slider\r\ncoefficient=gain;\r\n@sample\r\nspl0*=coefficient;spl1*=coefficient;\r\n";
+ if(app.arguments().contains("--review-start-reentrant")){reentrantReloadStarted(path);return 0;}
+ for(int kind=0;kind<3;++kind)if(app.arguments().contains("--review-shutdown-"+QString::number(kind))){shutdownListenerDeletion(path,kind);return 0;}
+ if(app.arguments().contains("--review-parameter-pending")){parameterSourceOrdering(path,false);return 0;}
+ if(app.arguments().contains("--review-parameter-reentrant")){parameterSourceOrdering(path,true);return 0;}
  write(path,source);
  auto *a=JDSP_LiveprogCreate(48000,128);CHECK(a);
  {
@@ -101,5 +176,8 @@ int main(int argc,char **argv){
   QObject::connect(control,&LiveprogControl::parameterFinished,control,[&](LiveprogParameterCompletion c){CHECK(c.parameterResult==LIVEPROG_PARAMETER_RELOAD_REQUIRED);delete control;control=nullptr;});
   write(path,"@init\ngain=.75;\n@sample\nspl0*=gain;\n");control->requestParameter("gain",.75);until([&]{return !control;});QTest::qWait(20);audio(a,.5);
  }destroy(a);
+ parameterSourceOrdering(path,false);parameterSourceOrdering(path,true);
+ for(int kind=0;kind<3;++kind)shutdownListenerDeletion(path,kind);
+ reentrantReloadStarted(path);
  puts("Queued Linux control ownership/cancellation behavior passed");return 0;
 }

@@ -16,6 +16,8 @@ struct JDSP_LiveprogAdapter {
     void *barrierData;
     void (*publishBarrier)(LiveProgRuntimeResult,void *);
     void *publishBarrierData;
+    void (*releaseBarrier)(void *);
+    void *releaseBarrierData;
 #endif
 };
 static LiveProgRuntimeResult lock_control(JDSP_LiveprogAdapter *a) {
@@ -38,6 +40,9 @@ static LiveProgRuntimeResult acquire(JDSP_LiveprogAdapter *a) {
 }
 static LiveProgRuntimeResult release(JDSP_LiveprogAdapter *a) {
     LiveProgRuntimeResult result=LiveProgProcessingLeaseRelease(a->lease);
+#ifdef JDSP_TEST_HOOKS
+    if(result==LIVEPROG_RUNTIME_OK && a->releaseBarrier)a->releaseBarrier(a->releaseBarrierData);
+#endif
     if(result==LIVEPROG_RUNTIME_OK)atomic_fetch_and_explicit(&a->admission,~ADAPTER_AUDIO,memory_order_release);
     return result;
 }
@@ -139,6 +144,11 @@ LiveProgRuntimeResult JDSP_LiveprogBeginClose(JDSP_LiveprogAdapter *a){
 LiveProgRuntimeResult JDSP_LiveprogDestroy(JDSP_LiveprogAdapter **out){
     if(!out || !*out)return LIVEPROG_RUNTIME_OK;
     JDSP_LiveprogAdapter *a=*out;LiveProgRuntimeResult result=lock_control(a);if(result!=LIVEPROG_RUNTIME_OK)return result;
+    /* Core release precedes the callback's final facade admission access.
+     * Storage remains owned until that last access has completed. */
+    if(atomic_load_explicit(&a->admission,memory_order_acquire)&ADAPTER_AUDIO){
+        pthread_mutex_unlock(&a->control);return LIVEPROG_RUNTIME_BUSY;
+    }
     result=LiveProgRuntimeDestroy(&a->runtime);
     if(result==LIVEPROG_RUNTIME_OK)LiveProgProcessingLeaseDestroy(&a->lease);
     pthread_mutex_unlock(&a->control);
@@ -151,6 +161,9 @@ LiveProgRuntimeResult JDSP_LiveprogReleaseForTests(JDSP_LiveprogAdapter *a){retu
 LiveProgRuntimeResult JDSP_LiveprogSetRevisionForTests(JDSP_LiveprogAdapter *a,uint64_t revision){CONTROL_CALL(LiveProgRuntimeSetRevisionForTests(a->runtime,revision));}
 void JDSP_LiveprogSetPublishBarrierForTests(JDSP_LiveprogAdapter *a,void (*barrier)(LiveProgRuntimeResult,void *),void *data){
     if(lock_control(a)!=LIVEPROG_RUNTIME_OK)return;a->publishBarrier=barrier;a->publishBarrierData=data;pthread_mutex_unlock(&a->control);
+}
+void JDSP_LiveprogSetReleaseBarrierForTests(JDSP_LiveprogAdapter *a,void (*barrier)(void *),void *data){
+    if(lock_control(a)!=LIVEPROG_RUNTIME_OK)return;a->releaseBarrier=barrier;a->releaseBarrierData=data;pthread_mutex_unlock(&a->control);
 }
 void JDSP_LiveprogSetPrepareBarrierForTests(JDSP_LiveprogAdapter *a,void (*barrier)(int,void *),void *data){
     if(lock_control(a)!=LIVEPROG_RUNTIME_OK)return;a->prepareBarrier=barrier;a->barrierData=data;pthread_mutex_unlock(&a->control);

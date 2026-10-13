@@ -760,7 +760,12 @@ void DspHost::requestEelVariables(){_liveprogControl->requestVariables();}
 
 bool DspHost::manipulateEelVariable(const char *name,float value)
 {
-    return name && _liveprogControl->requestParameter(QString::fromUtf8(name),value)!=0;
+    return name && requestEelParameter(QString::fromUtf8(name),value)!=0;
+}
+
+quint64 DspHost::requestEelParameter(const QString &name,float value)
+{
+    return _liveprogControl->requestParameter(name,value);
 }
 
 void DspHost::freezeLiveprogExecution(bool freeze)

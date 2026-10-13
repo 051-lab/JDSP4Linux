@@ -8,7 +8,7 @@
 #include <QApplication>
 #include <QTextStream>
 
-StyleHelper::StyleHelper(QObject *host)
+StyleHelper::StyleHelper(QObject *host) : QObject(host)
 {
 	m_objhost = host;
 }

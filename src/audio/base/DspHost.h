@@ -46,6 +46,7 @@ public:
     void requestEelVariables();
     /* Returns queue acceptance; EelParameterCompletion reports application. */
     bool manipulateEelVariable(const char *name, float value);
+    quint64 requestEelParameter(const QString &name, float value);
     void freezeLiveprogExecution(bool freeze);
     void runBenchmarks();
     void loadBenchmarkData();

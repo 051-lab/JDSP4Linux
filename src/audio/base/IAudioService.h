@@ -10,6 +10,7 @@
 #include "data/PresetManager.h"
 
 #include <QObject>
+#include <QPointer>
 #include <memory>
 
 class DspConfig;
@@ -79,7 +80,9 @@ inline void IAudioService::handleMessage(DspHost::Message msg, std::any value)
         emit eelOwnedSubmission(std::any_cast<LiveprogSubmission>(value));break;
     case DspHost::EelOwnedCompletion: {
         auto result=std::any_cast<LiveprogCompletion>(value);
+        QPointer<IAudioService> guard(this);
         emit eelOwnedCompletion(result);
+        if (!guard) break;
         if(result.terminal==LiveprogCompletion::Published || result.terminal==LiveprogCompletion::Failed){
             int ret=result.terminal==LiveprogCompletion::Published ? 1:(result.diagnostic.loadResult<0 ? result.diagnostic.loadResult:-7);
             emit eelCompilationFinished(ret,ret>0 ? QStringLiteral("LiveProg published"):QStringLiteral("LiveProg failed"),QString::fromUtf8(result.diagnostic.message),result.path,float(result.durationMs));

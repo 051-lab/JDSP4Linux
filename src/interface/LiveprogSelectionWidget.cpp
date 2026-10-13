@@ -120,8 +120,14 @@ void LiveprogSelectionWidget::setCurrentLiveprog(const QString &path)
 
 void LiveprogSelectionWidget::updateFromEelEditor(QString path)
 {
+    const bool selectionChanged = path != _currentLiveprog;
     this->setCurrentLiveprog(path);
-    emit liveprogReloadRequested();
+    // A changed selection must update the persisted configuration and host
+    // cache. That update submits the reload; a same-file save needs one here.
+    if (selectionChanged)
+        emit scriptChanged(path);
+    else
+        emit liveprogReloadRequested();
 }
 
 void LiveprogSelectionWidget::updateList()

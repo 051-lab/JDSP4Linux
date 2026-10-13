@@ -8,6 +8,9 @@
 #include <QElapsedTimer>
 #include <QCryptographicHash>
 #include <QThread>
+#include <QSemaphore>
+#include <atomic>
+#include <thread>
 
 #include "audio/base/DspHost.h"
 #include "config/DspConfig.h"
@@ -118,6 +121,20 @@ int main(int argc, char **argv)
         writeScript(recoveredPath,"@init\ngain=.75;\n@sample\nspl0*=gain;\n");int before=owned.size();CHECK(host.manipulateEelVariable("gain",.75));until([&]{return parameters.size()==3 && owned.size()==before+1;});CHECK(parameters.back().parameterResult==LIVEPROG_PARAMETER_RELOAD_REQUIRED);CHECK(owned.back().terminal==LiveprogCompletion::Published);audio(.75);
         writeScript(recoveredPath,"@init\nprintf(\"host-init\");\n@sample\nspl0*=.5;\n");reload(recoveredPath);CHECK(output.contains("host-init"));audio(.5);
         result=reload(validPath,false);CHECK(result.terminal==LiveprogCompletion::Published);CHECK(!host.liveprogActive());audio(1);
+    }
+    // Destruction must drain audio already inside the host listener before
+    // releasing the std::function capture that the callback is still using.
+    {
+        QSemaphore entered,leave;
+        std::atomic<bool> destroyed{false};int published=0;
+        auto *host=new DspHost(&dsp,[&,marker=std::string(64,'x')](DspHost::Message message,std::any value){
+            if(message==DspHost::EelOwnedCompletion && std::any_cast<LiveprogCompletion>(value).terminal==LiveprogCompletion::Published)++published;
+            if(message==DspHost::EelWriteOutputBuffer){entered.release();CHECK(leave.tryAcquire(1,5000));CHECK(marker[0]=='x');}
+        });
+        writeScript(recoveredPath,"@sample\nprintf(\"host-audio\");spl0*=.5;\n");DspConfig config(false);config.set(DspConfig::liveprog_file,recoveredPath);config.set(DspConfig::liveprog_enable,true);host->reloadLiveprog(&config);until([&]{return published==1;});
+        std::thread audio([&]{dsp.tmpBuffer[0][0]=1;dsp.tmpBuffer[1][0]=1;LiveProgProcess(&dsp,1);});CHECK(entered.tryAcquire(1,5000));
+        std::thread release([&]{QElapsedTimer t;t.start();while(!__atomic_load_n(&dsp.processingPaused,__ATOMIC_SEQ_CST) && !destroyed.load()){CHECK(t.elapsed()<5000);std::this_thread::yield();}CHECK(!destroyed.load() && __atomic_load_n(&dsp.processingPaused,__ATOMIC_SEQ_CST));leave.release();});
+        delete host;destroyed=true;release.join();audio.join();
     }
     QCoreApplication::sendPostedEvents(nullptr,QEvent::DeferredDelete);
     JamesDSPFree(&dsp);

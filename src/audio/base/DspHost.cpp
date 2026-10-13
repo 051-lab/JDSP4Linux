@@ -112,11 +112,14 @@ DspHost::DspHost(void* dspPtr, MessageHandlerFunc&& extraHandler) : _extraFunc(s
 
 DspHost::~DspHost()
 {
+    /* Listener storage is also used by EEL running on the audio callback. */
+    processing_pause(cast(_dsp));
     _liveprogControl->shutdown();
     benchmarkThread->quit();
     benchmarkThread->wait();
     _liveprogControl.reset();
     setStdOutHandler(NULL, NULL);
+    processing_resume(cast(_dsp));
 
     _cache->deleteLater();
     benchmarkThread->deleteLater();

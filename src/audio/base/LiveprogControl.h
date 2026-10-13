@@ -20,6 +20,7 @@ public:
     bool active() const;
     std::vector<EelVariable> variables() const;
 signals:
+    void reloadSubmitted(LiveprogSubmission);
     void reloadStarted(quint64,QString);
     void reloadFinished(LiveprogCompletion);
     void parameterFinished(LiveprogParameterCompletion);

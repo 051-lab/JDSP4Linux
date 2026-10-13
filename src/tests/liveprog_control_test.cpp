@@ -90,6 +90,32 @@ static void reentrantReloadStarted(const QString &path) {
  }
  destroy(a);
 }
+static void submissionReentrancy(const QString &path,int mode) {
+ auto *a=JDSP_LiveprogCreate(48000,128);CHECK(a);auto *control=new LiveprogControl(a);QObject observer;
+ QList<LiveprogCompletion> done;QList<LiveprogSubmission> submissions;int legacyStarts=0;quint64 selected=0;
+ write(path,"@sample\r\nspl0*=.5;\r\n");const QString replacement=path+".submitted";write(replacement,"@sample\nspl0*=.75;\n");
+ QObject::connect(control,&LiveprogControl::reloadFinished,&observer,[&](LiveprogCompletion c){done.append(c);});
+ QObject::connect(control,&LiveprogControl::reloadStarted,&observer,[&](quint64,QString){++legacyStarts;});
+ QObject::connect(control,&LiveprogControl::reloadSubmitted,&observer,[&](LiveprogSubmission v){
+  submissions.append(v);
+  if(submissions.size()!=1)return;
+  if(mode==0)selected=control->requestReload(replacement,true);
+  if(mode==1)control->shutdown();
+  if(mode==2){auto *closing=control;control=nullptr;delete closing;}
+ });
+ if(mode==0)CHECK(JDSP_LiveprogAcquireForTests(a)==LIVEPROG_RUNTIME_OK);
+ const auto first=control->requestReload(path,true);CHECK(first && submissions[0].requestId==first);
+ if(mode==0){
+  CHECK(submissions.size()==2 && submissions[1].requestId==selected && selected>first);
+  until([&]{return !done.isEmpty();});CHECK(done[0].requestId==first && done[0].terminal==LiveprogCompletion::Superseded);
+  CHECK(JDSP_LiveprogReleaseForTests(a)==LIVEPROG_RUNTIME_OK);until([&]{return done.size()==2;});
+  CHECK(done[1].requestId==selected && done[1].terminal==LiveprogCompletion::Published);audio(a,.75);
+ }else{
+  CHECK(done.size()==1 && done[0].requestId==first && done[0].terminal==LiveprogCompletion::Closed);
+  CHECK(legacyStarts==0);QTest::qWait(20);CHECK(done.size()==1);audio(a,1,false);
+ }
+ delete control;destroy(a);
+}
 int main(int argc,char **argv){
  QCoreApplication app(argc,argv);if(app.arguments().contains("--intentional-failure"))CHECK(false);
  QTemporaryDir dir;CHECK(dir.isValid());const QString path=dir.filePath("source.eel");
@@ -101,17 +127,22 @@ int main(int argc,char **argv){
  write(path,source);
  auto *a=JDSP_LiveprogCreate(48000,128);CHECK(a);
  {
-  LiveprogControl control(a);QList<LiveprogCompletion> done;QList<LiveprogParameterCompletion> params;std::vector<EelVariable> snapshot;
-  QObject::connect(&control,&LiveprogControl::reloadFinished,&control,[&](LiveprogCompletion c){done.append(c);});
+  LiveprogControl control(a);QList<LiveprogSubmission> submitted;QStringList events;QList<LiveprogCompletion> done;QList<LiveprogParameterCompletion> params;std::vector<EelVariable> snapshot;
+  QObject::connect(&control,&LiveprogControl::reloadSubmitted,&control,[&](LiveprogSubmission v){submitted.append(v);events.append("submitted");});
+  QObject::connect(&control,&LiveprogControl::reloadStarted,&control,[&](quint64,QString){events.append("started");});
+  QObject::connect(&control,&LiveprogControl::reloadFinished,&control,[&](LiveprogCompletion c){done.append(c);events.append("finished");});
   QObject::connect(&control,&LiveprogControl::parameterFinished,&control,[&](LiveprogParameterCompletion c){params.append(c);});
   QObject::connect(&control,&LiveprogControl::variablesReady,&control,[&](std::vector<EelVariable> v){snapshot=std::move(v);});
   Gate gate;JDSP_LiveprogSetPrepareBarrierForTests(a,barrier,&gate);
   QElapsedTimer latency;latency.start();auto first=control.requestReload(path,true);CHECK(first && latency.elapsed()<100);
+  CHECK(submitted.size()==1 && submitted[0].requestId==first && submitted[0].path==path);
+  CHECK(submitted[0].submittedSource==source && submitted[0].sourceSha256==QCryptographicHash::hash(source,QCryptographicHash::Sha256));
+  CHECK(events==QStringList({"submitted","started"}));
   CHECK(gate.entered.tryAcquire(1,5000));CHECK(JDSP_LiveprogAcquireForTests(a)==LIVEPROG_RUNTIME_OK);
   CHECK(QFile::remove(path));gate.leave.release();QTest::qWait(20);CHECK(done.isEmpty());
   CHECK(JDSP_LiveprogReleaseForTests(a)==LIVEPROG_RUNTIME_OK);until([&]{return done.size()==1;});
   CHECK(done[0].requestId==first && done[0].terminal==LiveprogCompletion::Published);CHECK(done[0].submittedSource==source);
-  CHECK(done[0].sourceSha256==QCryptographicHash::hash(source,QCryptographicHash::Sha256));CHECK(done[0].path==path);audio(a,.5);
+  CHECK(done[0].sourceSha256==QCryptographicHash::hash(source,QCryptographicHash::Sha256));CHECK(events.back()=="finished");CHECK(done[0].path==path);audio(a,.5);
   control.requestVariables();until([&]{return !snapshot.empty();});bool found=false;for(const auto &v:snapshot)if(v.name=="gain"){CHECK(std::get<float>(v.value)==.5f);found=true;}CHECK(found);
   auto parameter=control.requestParameter("gain",.25f);until([&]{return params.size()==1;});CHECK(params[0].requestId==parameter && params[0].parameterResult==LIVEPROG_PARAMETER_APPLIED);audio(a,.25);
   parameter=control.requestParameter("unknown",.25f);until([&]{return params.size()==2;});CHECK(params[1].runtimeResult==LIVEPROG_RUNTIME_REJECTED);CHECK(done.size()==1);audio(a,.25);
@@ -179,5 +210,6 @@ int main(int argc,char **argv){
  parameterSourceOrdering(path,false);parameterSourceOrdering(path,true);
  for(int kind=0;kind<3;++kind)shutdownListenerDeletion(path,kind);
  reentrantReloadStarted(path);
+ for(int mode=0;mode<3;++mode)submissionReentrancy(path,mode);
  puts("Queued Linux control ownership/cancellation behavior passed");return 0;
 }

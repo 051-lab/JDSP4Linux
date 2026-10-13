@@ -89,6 +89,7 @@ DspHost::DspHost(void* dspPtr, MessageHandlerFunc&& extraHandler) : _extraFunc(s
     _dsp = dsp;
     _cache = new DspConfig();
     _liveprogControl=std::make_unique<LiveprogControl>(dsp->liveprogAdapter);
+    QObject::connect(_liveprogControl.get(),&LiveprogControl::reloadSubmitted,_liveprogControl.get(),[this](LiveprogSubmission value){dispatch(EelOwnedSubmission,value);});
     QObject::connect(_liveprogControl.get(),&LiveprogControl::reloadStarted,_liveprogControl.get(),[this](quint64,QString path){dispatch(EelCompilerStart,path);});
     QObject::connect(_liveprogControl.get(),&LiveprogControl::reloadFinished,_liveprogControl.get(),[this](LiveprogCompletion result){dispatch(EelOwnedCompletion,result);});
     QObject::connect(_liveprogControl.get(),&LiveprogControl::parameterFinished,_liveprogControl.get(),[this](LiveprogParameterCompletion result){dispatch(EelParameterCompletion,result);});

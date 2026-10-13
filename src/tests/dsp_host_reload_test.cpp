@@ -51,10 +51,11 @@ int main(int argc, char **argv)
     JamesDSPInit(&dsp, 16, 48000.0f);
     {
         QList<QList<QString>> compilerResults;
-        QList<LiveprogCompletion> owned;QList<LiveprogParameterCompletion> parameters;std::vector<EelVariable> variables;QString output;int snapshots=0;
+        QList<LiveprogSubmission> submitted;QList<LiveprogCompletion> owned;QList<LiveprogParameterCompletion> parameters;std::vector<EelVariable> variables;QString output;int snapshots=0;
         DspHost host(&dsp, [&](DspHost::Message message, std::any value) {
             if (message == DspHost::EelCompilerResult)
                 compilerResults.append(std::any_cast<QList<QString>>(value));
+            if(message==DspHost::EelOwnedSubmission)submitted.append(std::any_cast<LiveprogSubmission>(value));
             if(message==DspHost::EelOwnedCompletion)owned.append(std::any_cast<LiveprogCompletion>(value));
             if(message==DspHost::EelParameterCompletion)parameters.append(std::any_cast<LiveprogParameterCompletion>(value));
             if(message==DspHost::EelVariablesReady){variables=std::any_cast<std::vector<EelVariable>>(value);++snapshots;}
@@ -98,7 +99,17 @@ int main(int argc, char **argv)
         for (size_t i = 0; i < 16; ++i)
             CHECK(std::isfinite(dsp.tmpBuffer[0][i]) && std::isfinite(dsp.tmpBuffer[1][i]));
 
-        auto reload=[&](const QString &path,bool enabled=true){int count=owned.size();config.set(DspConfig::liveprog_file,path);config.set(DspConfig::liveprog_enable,enabled);host.reloadLiveprog(&config);until([&]{return owned.size()==count+1;});CHECK(owned.back().requestId);return owned.back();};
+        auto reload=[&](const QString &path,bool enabled=true){
+            int count=owned.size(),accepted=submitted.size();
+            config.set(DspConfig::liveprog_file,path);config.set(DspConfig::liveprog_enable,enabled);
+            host.reloadLiveprog(&config);
+            CHECK(submitted.size()==accepted+1 && submitted.back().path==path);
+            CHECK(submitted.back().sourceSha256==QCryptographicHash::hash(submitted.back().submittedSource,QCryptographicHash::Sha256));
+            until([&]{return owned.size()==count+1;});
+            CHECK(owned.back().requestId==submitted.back().requestId);
+            CHECK(owned.back().submittedSource==submitted.back().submittedSource && owned.back().sourceSha256==submitted.back().sourceSha256);
+            return owned.back();
+        };
         auto audio=[&](float gain){dsp.tmpBuffer[0][0]=1;dsp.tmpBuffer[1][0]=1;LiveProgProcess(&dsp,1);CHECK(std::fabs(dsp.tmpBuffer[0][0]-gain)<1e-6);};
         auto result=reload(temporary.filePath("missing-initial.eel"));CHECK(result.terminal==LiveprogCompletion::Failed);CHECK(!host.liveprogActive());audio(1);
         result=reload(validPath);CHECK(result.terminal==LiveprogCompletion::Published);CHECK(host.liveprogActive());audio(2);

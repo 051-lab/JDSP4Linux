@@ -173,7 +173,7 @@ struct LiveprogControl::Impl {
     bool stopped=false;
 };
 LiveprogControl::LiveprogControl(JDSP_LiveprogAdapter *a,QObject *parent):QObject(parent),d(std::make_unique<Impl>()) {
-    qRegisterMetaType<LiveprogCompletion>();qRegisterMetaType<LiveprogParameterCompletion>();qRegisterMetaType<std::vector<EelVariable>>();
+    qRegisterMetaType<LiveprogSubmission>();qRegisterMetaType<LiveprogCompletion>();qRegisterMetaType<LiveprogParameterCompletion>();qRegisterMetaType<std::vector<EelVariable>>();
     d->worker=new LiveprogWorker(a,this,d->state);d->worker->moveToThread(&d->thread);
     connect(&d->thread,&QThread::finished,d->worker,&QObject::deleteLater);d->thread.start();
 }
@@ -201,6 +201,8 @@ quint64 LiveprogControl::requestReload(const QString &path,bool configured) {
         d->state->reloads.emplace(id,Outcome<LiveprogCompletion>{source.value,false});
     }
     QPointer<LiveprogControl> guard(this);
+    emit reloadSubmitted(LiveprogSubmission{id,source.value.sourceSha256,source.value.submittedSource,path});
+    if(!guard || d->stopped)return id;
     emit reloadStarted(id,path);
     if(guard && !d->stopped)QMetaObject::invokeMethod(d->worker,[w=d->worker,s=std::move(source)]() mutable{w->submit(std::move(s));},Qt::QueuedConnection);
     return id;

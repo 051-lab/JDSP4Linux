@@ -29,7 +29,8 @@ public:
         EelOwnedCompletion,
         EelParameterCompletion,
         EelVariablesReady,
-        BenchmarkDone
+        BenchmarkDone,
+        EelOwnedSubmission
     };
 
     typedef std::function<void(Message,std::any)> MessageHandlerFunc;

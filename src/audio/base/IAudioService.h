@@ -43,6 +43,7 @@ public slots:
     void handleMessage(DspHost::Message msg, std::any arg);
 
 signals:
+    void eelOwnedSubmission(LiveprogSubmission);
     void eelOwnedCompletion(LiveprogCompletion);
     void eelParameterCompleted(LiveprogParameterCompletion);
     void eelCompilationStarted(const QString& scriptName);
@@ -74,6 +75,8 @@ inline void IAudioService::handleMessage(DspHost::Message msg, std::any value)
 {
     switch(msg)
     {
+    case DspHost::EelOwnedSubmission:
+        emit eelOwnedSubmission(std::any_cast<LiveprogSubmission>(value));break;
     case DspHost::EelOwnedCompletion: {
         auto result=std::any_cast<LiveprogCompletion>(value);
         emit eelOwnedCompletion(result);

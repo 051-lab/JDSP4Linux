@@ -42,6 +42,10 @@ include(../3rdparty/3rdparty.pri)
 include(audio/AudioDrivers.pri)
 
 !HEADLESS {
+    !exists($$PWD/subprojects/AutoEqIntegration/AutoEqIntegration.pri): error("Missing AutoEqIntegration dependency")
+    !exists($$PWD/subprojects/FlatTabWidget/FlatTabWidget/FlatTabWidget.pri): error("Missing FlatTabWidget dependency")
+    !exists($$PWD/subprojects/LiquidEqualizerWidget/LiquidEqualizerWidget.pri): error("Missing LiquidEqualizerWidget dependency")
+    !exists($$PWD/subprojects/GraphicEQWidget/GraphicEQWidget/GraphicEQWidget.pri): error("Missing GraphicEQWidget dependency")
     include(subprojects/AutoEqIntegration/AutoEqIntegration.pri)
     include(subprojects/FlatTabWidget/FlatTabWidget/FlatTabWidget.pri)
     include(subprojects/LiquidEqualizerWidget/LiquidEqualizerWidget.pri)
@@ -49,6 +53,7 @@ include(audio/AudioDrivers.pri)
 }
 
 DEFINES += HAS_JDSP_DRIVER
+!exists($$PWD/subprojects/EELEditor/src/EELEditor.pri): error("Missing EELEditor dependency")
 include(subprojects/EELEditor/src/EELEditor.pri)
 
 # The following define makes your compiler emit warnings if you use

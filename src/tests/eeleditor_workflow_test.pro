@@ -12,6 +12,7 @@ INCLUDEPATH += $$EELEDITOR_SOURCE_DIR/src \
 SOURCES += eeleditor_workflow_test.cpp
 
 isEmpty(EELEDITOR_LIB_DIR): error("EELEDITOR_LIB_DIR requires the matching built editor candidate")
+!exists($$EELEDITOR_LIB_DIR/libeeleditor.a): error("Missing matching libeeleditor.a in EELEDITOR_LIB_DIR")
 LIBS += -L$$EELEDITOR_LIB_DIR -leeleditor
 LIBS += -lxcb
 QMAKE_CXXFLAGS += -fsanitize=address,undefined -fno-omit-frame-pointer

@@ -33,6 +33,7 @@ PulseManager::PulseManager()
 }
 
 PulseManager::~PulseManager() {
+    alive->store(false, std::memory_order_release);
     unload_sinks();
 
     drain_context();
@@ -106,7 +107,7 @@ void PulseManager::subscribe_to_events() {
             auto e = t & PA_SUBSCRIPTION_EVENT_TYPE_MASK;
 
             if (e == PA_SUBSCRIPTION_EVENT_NEW) {
-                pa_context_get_sink_input_info(
+                auto operation = pa_context_get_sink_input_info(
                             c, idx,
                             []([[maybe_unused]] auto cx, auto info,
                             [[maybe_unused]] auto eol, auto d) {
@@ -116,8 +117,9 @@ void PulseManager::subscribe_to_events() {
                     }
                 },
                 pm);
+                if(operation)pa_operation_unref(operation);
             } else if (e == PA_SUBSCRIPTION_EVENT_CHANGE) {
-                pa_context_get_sink_input_info(
+                auto operation = pa_context_get_sink_input_info(
                             c, idx,
                             []([[maybe_unused]] auto cx, auto info,
                             [[maybe_unused]] auto eol, auto d) {
@@ -127,14 +129,15 @@ void PulseManager::subscribe_to_events() {
                     }
                 },
                 pm);
+                if(operation)pa_operation_unref(operation);
             } else if (e == PA_SUBSCRIPTION_EVENT_REMOVE) {
-                Glib::signal_idle().connect_once([pm, idx]() { pm->sink_input_removed(idx); });
+                pm->dispatch([pm, idx]() { pm->sink_input_removed(idx); });
             }
         } else if (f == PA_SUBSCRIPTION_EVENT_SOURCE_OUTPUT) {
             auto e = t & PA_SUBSCRIPTION_EVENT_TYPE_MASK;
 
             if (e == PA_SUBSCRIPTION_EVENT_NEW) {
-                pa_context_get_source_output_info(
+                auto operation = pa_context_get_source_output_info(
                             c, idx,
                             []([[maybe_unused]] auto cx, auto info,
                             [[maybe_unused]] auto eol, auto d) {
@@ -144,8 +147,9 @@ void PulseManager::subscribe_to_events() {
                     }
                 },
                 pm);
+                if(operation)pa_operation_unref(operation);
             } else if (e == PA_SUBSCRIPTION_EVENT_CHANGE) {
-                pa_context_get_source_output_info(
+                auto operation = pa_context_get_source_output_info(
                             c, idx,
                             []([[maybe_unused]] auto cx, auto info,
                             [[maybe_unused]] auto eol, auto d) {
@@ -155,14 +159,15 @@ void PulseManager::subscribe_to_events() {
                     }
                 },
                 pm);
+                if(operation)pa_operation_unref(operation);
             } else if (e == PA_SUBSCRIPTION_EVENT_REMOVE) {
-                Glib::signal_idle().connect_once([pm, idx]() { pm->source_output_removed(idx); });
+                pm->dispatch([pm, idx]() { pm->source_output_removed(idx); });
             }
         } else if (f == PA_SUBSCRIPTION_EVENT_SINK) {
             auto e = t & PA_SUBSCRIPTION_EVENT_TYPE_MASK;
 
             if (e == PA_SUBSCRIPTION_EVENT_NEW) {
-                pa_context_get_sink_info_by_index(
+                auto operation = pa_context_get_sink_info_by_index(
                             c, idx,
                             []([[maybe_unused]] auto cx, auto info,
                             [[maybe_unused]] auto eol, auto d) {
@@ -184,13 +189,14 @@ void PulseManager::subscribe_to_events() {
                                 si->active_port = "null";
                             }
 
-                            Glib::signal_idle().connect_once([pm, si = move(si)] { pm->sink_added(si); });
+                            pm->dispatch([pm, si = move(si)] { pm->sink_added(si); });
                         }
                     }
                 },
                 pm);
+                if(operation)pa_operation_unref(operation);
             } else if (e == PA_SUBSCRIPTION_EVENT_CHANGE) {
-                pa_context_get_sink_info_by_index(
+                auto operation = pa_context_get_sink_info_by_index(
                             c, idx,
                             []([[maybe_unused]] auto cx, auto info,
                             [[maybe_unused]] auto eol, auto d) {
@@ -215,18 +221,19 @@ void PulseManager::subscribe_to_events() {
                             pm->apps_sink_info->format = si->format;
                         }
 
-                        Glib::signal_idle().connect_once([pm, si = move(si)] { pm->sink_changed(si); });
+                        pm->dispatch([pm, si = move(si)] { pm->sink_changed(si); });
                     }
                 },
                 pm);
+                if(operation)pa_operation_unref(operation);
             } else if (e == PA_SUBSCRIPTION_EVENT_REMOVE) {
-                Glib::signal_idle().connect_once([pm, idx]() { pm->sink_removed(idx); });
+                pm->dispatch([pm, idx]() { pm->sink_removed(idx); });
             }
         } else if (f == PA_SUBSCRIPTION_EVENT_SERVER) {
             auto e = t & PA_SUBSCRIPTION_EVENT_TYPE_MASK;
 
             if (e == PA_SUBSCRIPTION_EVENT_CHANGE) {
-                pa_context_get_server_info(
+                auto operation = pa_context_get_server_info(
                             c,
                             []([[maybe_unused]] auto cx, auto info, auto d) {
                     if (info != nullptr) {
@@ -238,15 +245,16 @@ void PulseManager::subscribe_to_events() {
                         std::string source = info->default_source_name;
 
                         if (sink != std::string(SINK_NAME)) {
-                            Glib::signal_idle().connect_once([pm, sink]() { pm->new_default_sink(sink); });
+                            pm->dispatch([pm, sink]() { pm->new_default_sink(sink); });
                         }
 
-                        Glib::signal_idle().connect_once([pm, source]() { pm->new_default_source(source); });
+                        pm->dispatch([pm, source]() { pm->new_default_source(source); });
 
-                        Glib::signal_idle().connect_once([pm]() { pm->server_changed(); });
+                        pm->dispatch([pm]() { pm->server_changed(); });
                     }
                 },
                 pm);
+                if(operation)pa_operation_unref(operation);
             }
         }
     },
@@ -256,7 +264,7 @@ void PulseManager::subscribe_to_events() {
                                                     PA_SUBSCRIPTION_MASK_SOURCE | PA_SUBSCRIPTION_MASK_SINK |
                                                     PA_SUBSCRIPTION_MASK_SERVER);
 
-    pa_context_subscribe(
+    auto operation = pa_context_subscribe(
                 context, mask,
                 []([[maybe_unused]] auto c, auto success, auto d) {
         auto pm = static_cast<PulseManager*>(d);
@@ -266,6 +274,7 @@ void PulseManager::subscribe_to_events() {
         }
     },
     this);
+    if(operation)pa_operation_unref(operation);
 }
 
 void PulseManager::update_server_info(const pa_server_info* info) {
@@ -559,7 +568,7 @@ void PulseManager::find_sinks() {
             si->rate = info->sample_spec.rate;
             si->format = pa_sample_format_to_string(info->sample_spec.format);
 
-            Glib::signal_idle().connect_once([pm, si = move(si)] { pm->sink_added(si); });
+            pm->dispatch([pm, si = move(si)] { pm->sink_added(si); });
 }
 } else {
             pa_threaded_mainloop_signal(pm->main_loop, false);
@@ -907,7 +916,7 @@ void PulseManager::get_modules_info() {
             mi->argument = "";
 }
 
-            Glib::signal_idle().connect_once([pm, mi = move(mi)] { pm->module_info(mi); });
+            pm->dispatch([pm, mi = move(mi)] { pm->module_info(mi); });
 }
 } else {
             pa_threaded_mainloop_signal(pm->main_loop, false);
@@ -950,7 +959,7 @@ void PulseManager::get_clients_info() {
             mi->binary = "";
 }
 
-            Glib::signal_idle().connect_once([pm, mi = move(mi)] { pm->client_info(mi); });
+            pm->dispatch([pm, mi = move(mi)] { pm->client_info(mi); });
 }
 } else {
             pa_threaded_mainloop_signal(pm->main_loop, false);
@@ -1052,7 +1061,7 @@ void PulseManager::new_app(const pa_sink_input_info* info) {
     if (app_info != nullptr) {
         app_info->app_type = "sink_input";
 
-        Glib::signal_idle().connect_once([&, app_info = move(app_info)]() { sink_input_added(app_info); });
+        dispatch([&, app_info = move(app_info)]() { sink_input_added(app_info); });
     }
 }
 
@@ -1062,7 +1071,7 @@ void PulseManager::new_app(const pa_source_output_info* info) {
     if (app_info != nullptr) {
         app_info->app_type = "source_output";
 
-        Glib::signal_idle().connect_once([&, app_info = move(app_info)]() { source_output_added(app_info); });
+        dispatch([&, app_info = move(app_info)]() { source_output_added(app_info); });
     }
 }
 
@@ -1078,7 +1087,7 @@ void PulseManager::changed_app(const pa_sink_input_info* info) {
         if (!forbidden_app) {
             app_info->app_type = "sink_input";
 
-            Glib::signal_idle().connect_once([&, app_info = move(app_info)]() { sink_input_changed(app_info); });
+            dispatch([&, app_info = move(app_info)]() { sink_input_changed(app_info); });
         }
     }
 }
@@ -1095,7 +1104,7 @@ void PulseManager::changed_app(const pa_source_output_info* info) {
         if (!forbidden_app) {
             app_info->app_type = "source_output";
 
-            Glib::signal_idle().connect_once([&, app_info = move(app_info)]() { source_output_changed(app_info); });
+            dispatch([&, app_info = move(app_info)]() { source_output_changed(app_info); });
         }
     }
 }
@@ -1119,4 +1128,11 @@ auto PulseManager::app_is_connected(const pa_sink_input_info* info) -> bool {
 /* STUB */
 auto PulseManager::app_is_connected([[maybe_unused]] const pa_source_output_info* info) -> bool {
     return false;//;info->source == mic_sink_info->monitor_source;
+}
+
+void PulseManager::dispatch(std::function<void()> callback) {
+    auto token=alive;
+    Glib::signal_idle().connect_once([token,callback=std::move(callback)] {
+        if(token->load(std::memory_order_acquire))callback();
+    });
 }

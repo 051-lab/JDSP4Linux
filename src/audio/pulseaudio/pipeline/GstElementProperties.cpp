@@ -45,7 +45,7 @@ gboolean GstElementProperties::hasCompatibleCapsWith(GstElement* e2){
 
             if(debug_output)
                 g_debug("[%s ~> %s] Comparing caps of pad '%s' with pad '%s'",
-                        e_name, e2_name, gst_pad_get_name(src), gst_pad_get_name(sink));
+                        e_name, e2_name, GST_PAD_NAME(src), GST_PAD_NAME(sink));
 
             if(haveCompatibleCaps(src, sink)){
                 if(debug_output)
@@ -65,6 +65,8 @@ gboolean GstElementProperties::hasCompatibleCapsWith(GstElement* e2){
 
                     g_debug("-------- Caps dump (sink) %s", e2_name);
                     printCaps(caps_sink);
+                    gst_caps_unref(caps_src);
+                    gst_caps_unref(caps_sink);
                 }
             }
         }

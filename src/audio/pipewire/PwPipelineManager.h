@@ -41,6 +41,8 @@
 #include <algorithm>
 #include <array>
 #include <memory>
+#include <atomic>
+#include <functional>
 #include <string>
 #include <map>
 #include <span>
@@ -62,7 +64,9 @@ class PwPipelineManager {
   pw_registry* registry = nullptr;
   pw_metadata* metadata = nullptr;
 
-  inline static bool exiting = false;
+  std::atomic_bool exiting = false;
+  std::shared_ptr<std::atomic_bool> alive = std::make_shared<std::atomic_bool>(true);
+  void dispatch_idle(std::function<void()> callback);
 
   inline static bool exclude_monitor_stream = true;
 

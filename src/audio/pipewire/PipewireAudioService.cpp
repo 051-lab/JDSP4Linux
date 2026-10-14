@@ -80,10 +80,11 @@ PipewireAudioService::PipewireAudioService() : IAudioService()
 
 PipewireAudioService::~PipewireAudioService()
 {
-    mgr.release();
-    appMgr.release();
-    effects.release();
+    effects.reset();
+    appMgr.reset();
     delete plugin;
+    plugin = nullptr;
+    mgr.reset();
 }
 
 void PipewireAudioService::onAppConfigUpdated(const AppConfig::Key &key, const QVariant &value)

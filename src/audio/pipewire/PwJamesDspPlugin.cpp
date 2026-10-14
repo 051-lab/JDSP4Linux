@@ -61,6 +61,8 @@ PwJamesDspPlugin::~PwJamesDspPlugin() {
   delete _host;
   _host = nullptr;
   JamesDSPFree(this->dsp);
+  free(this->dsp);
+  this->dsp = nullptr;
   JamesDSPGlobalMemoryDeallocation();
 #ifdef DEBUG_FPE
   fedisableexcept(FE_ALL_EXCEPT & ~FE_INEXACT);
@@ -72,6 +74,9 @@ PwJamesDspPlugin::~PwJamesDspPlugin() {
 
 void PwJamesDspPlugin::setup() {
     JamesDSPSetSampleRate(this->dsp, rate.load(std::memory_order_acquire), 0);
+    // The control-side format dispatcher prepares the negotiated quantum.
+    // Processing deliberately refuses to allocate when a larger block arrives.
+    JamesDSPReallocateBlock(this->dsp, n_samples.load(std::memory_order_acquire));
 }
 
 void PwJamesDspPlugin::process(float* left_in,

@@ -177,12 +177,12 @@ void on_destroy_node_proxy(void* data) {
 
   pm->node_map.erase(node_it);
 
-  if (!PwPipelineManager::exiting) {
+  if (!pm->exiting) {
     if (nd->nd_info->media_class == tags::pipewire::media_class::source) {
       const auto nd_info_copy = *nd->nd_info;
 
-      util::idle_add([=]() {
-        if (PwPipelineManager::exiting) {
+      pm->dispatch_idle([=]() {
+        if (pm->exiting) {
           return;
         }
 
@@ -191,8 +191,8 @@ void on_destroy_node_proxy(void* data) {
     } else if (nd->nd_info->media_class == tags::pipewire::media_class::sink) {
       const auto nd_info_copy = *nd->nd_info;
 
-      util::idle_add([=]() {
-        if (PwPipelineManager::exiting) {
+      pm->dispatch_idle([=]() {
+        if (pm->exiting) {
           return;
         }
 
@@ -201,8 +201,8 @@ void on_destroy_node_proxy(void* data) {
     } else if (nd->nd_info->media_class == tags::pipewire::media_class::output_stream) {
       const auto serial = nd->nd_info->serial;
 
-      util::idle_add([=]() {
-        if (PwPipelineManager::exiting) {
+      pm->dispatch_idle([=]() {
+        if (pm->exiting) {
           return;
         }
 
@@ -211,8 +211,8 @@ void on_destroy_node_proxy(void* data) {
     } else if (nd->nd_info->media_class == tags::pipewire::media_class::input_stream) {
       const auto serial = nd->nd_info->serial;
 
-      util::idle_add([=]() {
-        if (PwPipelineManager::exiting) {
+      pm->dispatch_idle([=]() {
+        if (pm->exiting) {
           return;
         }
 
@@ -228,13 +228,15 @@ void on_destroy_node_proxy(void* data) {
 }
 
 void on_node_info(void* object, const struct pw_node_info* info) {
-  if (PwPipelineManager::exiting) {
-    return;
-  }
-
   auto* const nd = static_cast<node_data*>(object);
 
   auto* const pm = nd->pm;
+
+  if (pm->exiting) {
+    return;
+  }
+
+
 
   // Check if the node is inside our map
 
@@ -278,8 +280,8 @@ void on_node_info(void* object, const struct pw_node_info* info) {
     if (nd->nd_info->media_class == tags::pipewire::media_class::source) {
       const auto nd_info_copy = *nd->nd_info;
 
-      util::idle_add([=]() {
-        if (PwPipelineManager::exiting) {
+      pm->dispatch_idle([=]() {
+        if (pm->exiting) {
           return;
         }
 
@@ -288,8 +290,8 @@ void on_node_info(void* object, const struct pw_node_info* info) {
     } else if (nd->nd_info->media_class == tags::pipewire::media_class::sink) {
       const auto nd_info_copy = *nd->nd_info;
 
-      util::idle_add([=]() {
-        if (PwPipelineManager::exiting) {
+      pm->dispatch_idle([=]() {
+        if (pm->exiting) {
           return;
         }
 
@@ -298,8 +300,8 @@ void on_node_info(void* object, const struct pw_node_info* info) {
     } else if (nd->nd_info->media_class == tags::pipewire::media_class::output_stream) {
       const auto serial = nd->nd_info->serial;
 
-      util::idle_add([=]() {
-        if (PwPipelineManager::exiting) {
+      pm->dispatch_idle([=]() {
+        if (pm->exiting) {
           return;
         }
 
@@ -310,8 +312,8 @@ void on_node_info(void* object, const struct pw_node_info* info) {
     } else if (nd->nd_info->media_class == tags::pipewire::media_class::input_stream) {
       const auto serial = nd->nd_info->serial;
 
-      util::idle_add([=]() {
-        if (PwPipelineManager::exiting) {
+      pm->dispatch_idle([=]() {
+        if (pm->exiting) {
           return;
         }
 
@@ -433,16 +435,16 @@ void on_node_info(void* object, const struct pw_node_info* info) {
     const auto nd_info_copy = *nd->nd_info;
 
     if (nd->nd_info->media_class == tags::pipewire::media_class::output_stream) {
-      util::idle_add([=]() {
-        if (PwPipelineManager::exiting) {
+      pm->dispatch_idle([=]() {
+        if (pm->exiting) {
           return;
         }
 
         pm->stream_output_changed.emit(nd_info_copy);
       });
     } else if (nd->nd_info->media_class == tags::pipewire::media_class::input_stream) {
-      util::idle_add([=]() {
-        if (PwPipelineManager::exiting) {
+      pm->dispatch_idle([=]() {
+        if (pm->exiting) {
           return;
         }
 
@@ -452,8 +454,8 @@ void on_node_info(void* object, const struct pw_node_info* info) {
   } else if (nd->nd_info->media_class == tags::pipewire::media_class::source) {
     const auto nd_info_copy = *nd->nd_info;
 
-    util::idle_add([=]() {
-      if (PwPipelineManager::exiting) {
+    pm->dispatch_idle([=]() {
+      if (pm->exiting) {
         return;
       }
 
@@ -462,8 +464,8 @@ void on_node_info(void* object, const struct pw_node_info* info) {
   } else if (nd->nd_info->media_class == tags::pipewire::media_class::sink) {
     const auto nd_info_copy = *nd->nd_info;
 
-    util::idle_add([=]() {
-      if (PwPipelineManager::exiting) {
+    pm->dispatch_idle([=]() {
+      if (pm->exiting) {
         return;
       }
 
@@ -480,13 +482,15 @@ void on_node_event_param(void* object,
                          uint32_t index,
                          uint32_t next,
                          const struct spa_pod* param) {
-  if (PwPipelineManager::exiting) {
-    return;
-  }
-
   auto* const nd = static_cast<node_data*>(object);
 
   auto* const pm = nd->pm;
+
+  if (pm->exiting) {
+    return;
+  }
+
+
 
   if (param == nullptr) {
     return;
@@ -619,8 +623,8 @@ void on_node_event_param(void* object,
     if (nd->nd_info->media_class == tags::pipewire::media_class::output_stream) {
       const auto nd_info_copy = *nd->nd_info;
 
-      util::idle_add([pm, nd_info_copy] {
-        if (PwPipelineManager::exiting) {
+      pm->dispatch_idle([pm, nd_info_copy] {
+        if (pm->exiting) {
           return;
         }
 
@@ -629,8 +633,8 @@ void on_node_event_param(void* object,
     } else if (nd->nd_info->media_class == tags::pipewire::media_class::input_stream) {
       const auto nd_info_copy = *nd->nd_info;
 
-      util::idle_add([pm, nd_info_copy] {
-        if (PwPipelineManager::exiting) {
+      pm->dispatch_idle([pm, nd_info_copy] {
+        if (pm->exiting) {
           return;
         }
 
@@ -643,8 +647,8 @@ void on_node_event_param(void* object,
         pm->ee_source_node = nd_info_copy;
       }
 
-      util::idle_add([pm, nd_info_copy] {
-        if (PwPipelineManager::exiting) {
+      pm->dispatch_idle([pm, nd_info_copy] {
+        if (pm->exiting) {
           return;
         }
 
@@ -657,8 +661,8 @@ void on_node_event_param(void* object,
         pm->ee_sink_node = nd_info_copy;
       }
 
-      util::idle_add([pm, nd_info_copy] {
-        if (PwPipelineManager::exiting) {
+      pm->dispatch_idle([pm, nd_info_copy] {
+        if (pm->exiting) {
           return;
         }
 
@@ -680,8 +684,8 @@ void on_link_info(void* object, const struct pw_link_info* info) {
 
       link_copy = l;
 
-      util::idle_add([pm, link_copy] {
-        if (PwPipelineManager::exiting) {
+      pm->dispatch_idle([pm, link_copy] {
+        if (pm->exiting) {
           return;
         }
 
@@ -874,8 +878,8 @@ void on_device_event_param(void* object,
             device.input_route_desc = description;
             device.input_route_available = available;
 
-            util::idle_add([pm, device] {
-              if (PwPipelineManager::exiting) {
+            pm->dispatch_idle([pm, device] {
+              if (pm->exiting) {
                 return;
               }
 
@@ -888,8 +892,8 @@ void on_device_event_param(void* object,
             device.output_route_desc = description;
             device.output_route_available = available;
 
-            util::idle_add([pm, device] {
-              if (PwPipelineManager::exiting) {
+            pm->dispatch_idle([pm, device] {
+              if (pm->exiting) {
                 return;
               }
 
@@ -946,8 +950,8 @@ auto on_metadata_property(void* data, uint32_t id, const char* key, const char* 
 
     pm->default_output_device_name = v.data();
 
-    util::idle_add([pm] {
-      if (PwPipelineManager::exiting) {
+    pm->dispatch_idle([pm] {
+      if (pm->exiting) {
         return;
       }
 
@@ -966,8 +970,8 @@ auto on_metadata_property(void* data, uint32_t id, const char* key, const char* 
 
     pm->default_input_device_name = v.data();
 
-    util::idle_add([pm] {
-      if (PwPipelineManager::exiting) {
+    pm->dispatch_idle([pm] {
+      if (pm->exiting) {
         return;
       }
 
@@ -1161,32 +1165,32 @@ void on_registry_global(void* data,
     const auto nd_info_copy = *nd->nd_info;
 
     if (media_class == tags::pipewire::media_class::source && node_name != tags::pipewire::ee_source_name) {
-      util::idle_add([pm, nd_info_copy] {
-        if (PwPipelineManager::exiting) {
+      pm->dispatch_idle([pm, nd_info_copy] {
+        if (pm->exiting) {
           return;
         }
 
         pm->source_added.emit(nd_info_copy);
       });
     } else if (media_class == tags::pipewire::media_class::sink && node_name != tags::pipewire::ee_sink_name) {
-      util::idle_add([pm, nd_info_copy] {
-        if (PwPipelineManager::exiting) {
+      pm->dispatch_idle([pm, nd_info_copy] {
+        if (pm->exiting) {
           return;
         }
 
         pm->sink_added.emit(nd_info_copy);
       });
     } else if (media_class == tags::pipewire::media_class::output_stream) {
-      util::idle_add([pm, nd_info_copy] {
-        if (PwPipelineManager::exiting) {
+      pm->dispatch_idle([pm, nd_info_copy] {
+        if (pm->exiting) {
           return;
         }
 
         pm->stream_output_added.emit(nd_info_copy);
       });
     } else if (media_class == tags::pipewire::media_class::input_stream) {
-      util::idle_add([pm, nd_info_copy] {
-        if (PwPipelineManager::exiting) {
+      pm->dispatch_idle([pm, nd_info_copy] {
+        if (pm->exiting) {
           return;
         }
 
@@ -1564,6 +1568,7 @@ PwPipelineManager::PwPipelineManager(bool sinkForceMaxVolume) : header_version(p
 }
 
 PwPipelineManager::~PwPipelineManager() {
+  alive->store(false, std::memory_order_release);
   exiting = true;
 
   lock();
@@ -1882,4 +1887,11 @@ auto PwPipelineManager::json_object_find(const char* obj, const char* key, char*
   }
 
   return -ENOENT;
+}
+
+void PwPipelineManager::dispatch_idle(std::function<void()> callback) {
+  auto token=alive;
+  util::idle_add([token,callback=std::move(callback)] {
+    if(token->load(std::memory_order_acquire))callback();
+  });
 }

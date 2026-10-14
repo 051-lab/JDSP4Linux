@@ -61,6 +61,8 @@ DspStatus JamesDspElement::status()
     status.SamplingRate = srate;
     status.AudioFormat = format;
     status.IsProcessing = _state;
+    g_free(format);
+    g_free(srate);
 
     return status;
 }

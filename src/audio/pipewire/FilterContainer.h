@@ -29,6 +29,7 @@
 
 #include "PwPipelineManager.h"
 #include "PwBasePlugin.h"
+#include <QMetaObject>
 
 class AppConfig;
 
@@ -53,6 +54,9 @@ class FilterContainer {
 
  private:
   bool bypass = false;
+  std::vector<sigc::connection> signal_connections;
+  sigc::connection inactivity_connection;
+  QMetaObject::Connection settings_connection;
 
   PwPluginBase* plugin;
 

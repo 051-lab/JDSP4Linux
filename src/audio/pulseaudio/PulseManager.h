@@ -10,6 +10,8 @@
 #include <cstring>
 #include <iostream>
 #include <memory>
+#include <atomic>
+#include <functional>
 
 #include "PulseDataTypes.h"
 
@@ -32,6 +34,7 @@ public:
     PulseManager(const PulseManager&&) = delete;
     auto operator=(const PulseManager &&) -> PulseManager& = delete;
     ~PulseManager();
+    void dispatch(std::function<void()> callback);
 
     pa_threaded_mainloop* main_loop = nullptr;
 
@@ -73,6 +76,7 @@ public:
     sigc::signal<void, std::shared_ptr<myClientInfo>> client_info;
 
 private:
+    std::shared_ptr<std::atomic_bool> alive = std::make_shared<std::atomic_bool>(true);
     bool context_ready = false;
 
     pa_mainloop_api* main_loop_api = nullptr;

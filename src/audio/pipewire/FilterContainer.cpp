@@ -71,12 +71,12 @@ FilterContainer::FilterContainer(PwPipelineManager* pipe_manager, PwPluginBase* 
       }
     }
 
-    pm->stream_output_added.connect(sigc::mem_fun(*this, &FilterContainer::on_app_added));
-    pm->link_changed.connect(sigc::mem_fun(*this, &FilterContainer::on_link_changed));
+    signal_connections.push_back(pm->stream_output_added.connect(sigc::mem_fun(*this, &FilterContainer::on_app_added)));
+    signal_connections.push_back(pm->link_changed.connect(sigc::mem_fun(*this, &FilterContainer::on_link_changed)));
 
     connect_filters();
 
-    QObject::connect(settings, &AppConfig::updated, [&, this](const auto& key, const auto& value) {
+    settings_connection = QObject::connect(settings, &AppConfig::updated, [&, this](const auto& key, const auto& value) {
         if(key != AppConfig::AudioOutputDevice)
             return;
 
@@ -99,7 +99,7 @@ FilterContainer::FilterContainer(PwPipelineManager* pipe_manager, PwPluginBase* 
     });
 
 //------
-     pm->sink_added.connect([=, this](const NodeInfo node) {
+     signal_connections.push_back(pm->sink_added.connect([=, this](const NodeInfo node) {
        if (node.name == settings->get<std::string>(AppConfig::AudioOutputDevice)) {
          pm->output_device = node;
 
@@ -112,9 +112,9 @@ FilterContainer::FilterContainer(PwPipelineManager* pipe_manager, PwPluginBase* 
          util::debug("Target output device added: " + node.name);
          set_bypass(false);
        }
-     });
+     }));
 
-     pm->sink_removed.connect([=, this](const NodeInfo node) {
+     signal_connections.push_back(pm->sink_removed.connect([=, this](const NodeInfo node) {
 
        if (!settings->get<bool>(AppConfig::AudioOutputUseDefault)) {
          if (node.name == settings->get<std::string>(AppConfig::AudioOutputDevice)) {
@@ -123,10 +123,13 @@ FilterContainer::FilterContainer(PwPipelineManager* pipe_manager, PwPluginBase* 
            util::debug("Target output device removed; fallback disabled");
          }
        }
-     });
+     }));
 }
 
 FilterContainer::~FilterContainer() {
+    QObject::disconnect(settings_connection);
+    inactivity_connection.disconnect();
+    for(auto &connection:signal_connections)connection.disconnect();
     disconnect_filters();
 
     util::debug("destroyed");
@@ -168,6 +171,7 @@ void FilterContainer::on_link_changed(const LinkInfo link_info) {
   }
 
   if (apps_want_to_play()) {
+    inactivity_connection.disconnect();
     if (list_proxies.empty()) {
       util::debug("At least one app linked to our device wants to play. Linking our filters.");
 
@@ -177,16 +181,11 @@ void FilterContainer::on_link_changed(const LinkInfo link_info) {
 
     int inactivity_timeout = settings->get<int>(AppConfig::AudioInactivityTimeout);
 
-    g_timeout_add_seconds(inactivity_timeout, GSourceFunc(+[](FilterContainer* self) {
-                            if (!self->apps_want_to_play() && !self->list_proxies.empty()) {
-                              util::debug("No app linked to our device wants to play. Unlinking our filters.");
-
-                              self->disconnect_filters();
-                            }
-
-                            return G_SOURCE_REMOVE;
-                          }),
-                          this);
+    inactivity_connection.disconnect();
+    inactivity_connection = Glib::signal_timeout().connect_seconds([this] {
+      if (!apps_want_to_play() && !list_proxies.empty())disconnect_filters();
+      return false;
+    }, inactivity_timeout);
   }
 }
 

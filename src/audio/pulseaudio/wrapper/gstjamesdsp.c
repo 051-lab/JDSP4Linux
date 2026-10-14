@@ -132,6 +132,7 @@ gst_jamesdsp_finalize(GObject *object) {
     self->enable = FALSE;
 
     JamesDSPFree(self->dsp);
+    free(self->dsp);
     self->dsp = NULL;
 
     JamesDSPGlobalMemoryDeallocation();
@@ -233,6 +234,12 @@ gst_jamesdsp_setup(GstAudioFilter *base, const GstAudioInfo *info) {
     GST_DEBUG_OBJECT (self, "current sample_rate = %d", self->samplerate);
 
     JamesDSPSetSampleRate(self->dsp, self->samplerate, 0);
+    // GStreamer has no fixed quantum in the caps. Reserve one second at the
+    // negotiated rate during setup; larger buffers retain bounded silence.
+    // transform_ip must never grow DSP storage on the processing callback.
+    JamesDSPReallocateBlock(self->dsp, (size_t)self->samplerate);
+    if (self->dsp->blockSizeMax < (size_t)self->samplerate)
+        return FALSE;
 
     return TRUE;
 }

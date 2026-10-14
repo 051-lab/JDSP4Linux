@@ -89,10 +89,10 @@ PulseAudioService::PulseAudioService() : IAudioService()
 PulseAudioService::~PulseAudioService()
 {
     mgr.get()->terminateLoop();
-    if(!apt->wait(300)){
-        apt->terminate();
-    }
+    apt->wait();
     delete apt;
+    delete appMgr;
+    appMgr = nullptr;
 
     /* Release ownership from main */
     mgr.reset();

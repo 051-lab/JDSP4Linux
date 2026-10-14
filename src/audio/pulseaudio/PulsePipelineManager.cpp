@@ -237,6 +237,9 @@ PulsePipelineManager::~PulsePipelineManager(){
 
     util::debug ("Deleting jamesdsp object");
     delete dsp;
+    delete source;
+    delete sink;
+    delete rtkit;
 
     util::debug ("Deleting pulse manager");
     delete pm;
@@ -404,7 +407,7 @@ void PulsePipelineManager::getLatency() {
 
         util::debug("total latency: " + std::to_string(latency) + " ms");
 
-        Glib::signal_idle().connect_once([=] { new_latency(latency); });
+        pm->dispatch([=] { new_latency(latency); });
     }
 
     gst_query_unref(q);

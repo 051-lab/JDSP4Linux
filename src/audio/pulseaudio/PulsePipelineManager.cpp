@@ -669,11 +669,21 @@ void PulsePipelineManager::link(){
 }
 
 void PulsePipelineManager::runLoop(){
-    g_main_loop_run (loop);
+    // A quit issued before g_main_loop_run is lost by GLib. Preserve the
+    // request across startup, and publish completion for the shutdown waiter.
+    if (!stopRequested.load())
+        g_main_loop_run(loop);
+    loopFinished.store(true);
 }
 
 void PulsePipelineManager::terminateLoop()
 {
+    stopRequested.store(true);
+    // Close the race between the worker's stop check and entering GLib.
+    // GLib publishes is_running even while waiting for context ownership,
+    // so shutdown from the Qt/default-context thread can still wake it.
+    while (!loopFinished.load() && !g_main_loop_is_running(loop))
+        g_usleep(1000);
     g_main_loop_quit(loop);
 }
 

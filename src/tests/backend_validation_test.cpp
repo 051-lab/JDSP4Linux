@@ -1,6 +1,9 @@
 #include <glib.h>
 #ifdef USE_PULSEAUDIO
+#include "audio/pulseaudio/PulsePipelineManager.h"
 #include "audio/pulseaudio/PulseAudioService.h"
+#include <thread>
+#include <chrono>
 #else
 #include "audio/pipewire/PipewireAudioService.h"
 #endif
@@ -27,7 +30,8 @@ int main(int argc,char **argv){
  g_set_application_name("jamesdsp");
  QDir().mkpath(qEnvironmentVariable("XDG_CONFIG_HOME")+"/jamesdsp");
  if(app.arguments().contains("--intentional-failure"))CHECK(false);
- CHECK(app.arguments().size()==3);
+ const bool startupClose=app.arguments().contains("--startup-close");
+ CHECK(app.arguments().size()==(startupClose?4:3));
  const QString valid=app.arguments()[1],invalid=app.arguments()[2];
  CHECK(QFile::exists(valid) && QFile::exists(invalid));
  CHECK(qEnvironmentVariable("JDSP_VALIDATION_PRIVATE")=="1");
@@ -43,6 +47,20 @@ int main(int argc,char **argv){
   return std::make_unique<PipewireAudioService>();
 #endif
  };
+ if(startupClose){
+  auto earlyService=createService();
+#ifdef USE_PULSEAUDIO
+  // Reproduce a stop requested while the worker is still doing startup work.
+  auto manager=std::make_shared<PulsePipelineManager>();
+  manager->link();
+  std::thread worker([manager]{std::this_thread::sleep_for(std::chrono::milliseconds(100));manager->runLoop();});
+  manager->terminateLoop();worker.join();manager.reset();
+#endif
+  earlyService.reset();
+  event({{"event","startup_closed"}});
+  QTimer::singleShot(1000,&app,&QCoreApplication::quit);
+  return app.exec();
+ }
  auto service=createService();
  CHECK(service->host());
  DspConfig config(false);config.loadDefault();config.set(DspConfig::master_enable,true);config.set(DspConfig::master_postgain,0);

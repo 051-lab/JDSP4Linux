@@ -49,6 +49,16 @@ def capture_measurement(path,rate,gain,after_bytes,timeout=5):
     raise ValueError('no fresh stable capture within bound: '+json.dumps(attempts[-3:]))
 
 
+def require_quantum(top,node_id,expected):
+    observed=[]
+    for line in top.splitlines():
+        fields=line.split()
+        if len(fields)>=4 and fields[1]==str(node_id) and fields[2].isdigit():
+            observed.append(int(fields[2]))
+    if not observed or observed[-1]!=expected:
+        raise ValueError(f'effective quantum for node {node_id}: {observed}, expected {expected}')
+    return observed[-1]
+
 class Session:
     def __init__(self,output,backend):
         self.output=output;self.backend=backend;self.processes=[];self.commands=[]
@@ -57,11 +67,17 @@ class Session:
         self.env={**os.environ,'XDG_RUNTIME_DIR':str(runtime),'XDG_CONFIG_HOME':str(self.private/'config'),
           'XDG_CACHE_HOME':str(self.private/'cache'),'XDG_STATE_HOME':str(self.private/'state'),
           'PULSE_RUNTIME_PATH':str(runtime),'PULSE_SERVER':'unix:'+str(runtime/'pulse'),
-          'PIPEWIRE_REMOTE':'jdsp-validation','PULSE_SINK':'jdsp_validation_output',
+          'PIPEWIRE_RUNTIME_DIR':str(runtime),'PIPEWIRE_REMOTE':'jdsp-validation','PULSE_SINK':'jdsp_validation_output',
           'DBUS_SESSION_BUS_ADDRESS':'unix:path='+str(runtime/'bus'),
           'DBUS_SYSTEM_BUS_ADDRESS':'unix:path='+str(runtime/'bus'),
           'QT_QPA_PLATFORM':'offscreen','JDSP_VALIDATION_PRIVATE':'1',
           'ASAN_OPTIONS':'detect_leaks=1:abort_on_error=1','UBSAN_OPTIONS':'halt_on_error=1:print_stacktrace=1'}
+        # Backend-specific overrides outrank XDG settings. Never inherit host configs.
+        for key in ['PIPEWIRE_CONFIG_DIR','PIPEWIRE_CONFIG_NAME','PIPEWIRE_CONFIG_PREFIX',
+                    'PIPEWIRE_MODULE_DIR','PIPEWIRE_SPA_PLUGIN_DIR','PIPEWIRE_PROPS',
+                    'PULSE_CLIENTCONFIG','PULSE_COOKIE','WIREPLUMBER_CONFIG_DIR',
+                    'WIREPLUMBER_DATA_DIR','WIREPLUMBER_MODULE_DIR']:
+            self.env.pop(key,None)
         for path in [runtime,runtime/'pulse',runtime/'jdsp-validation',runtime/'bus']:
             require_owned(path,self.private)
             if len(str(path).encode())>=104:raise ValueError('private socket path too long; use a shorter output directory')
@@ -139,6 +155,9 @@ def qualify(binary,backend,output,rate=48000):
         session.servers(rate)
         valid=session.private/'valid.eel';invalid=session.private/'invalid.eel'
         valid.write_text('@init\ngain=.5;\n@slider\ncoefficient=gain;\n@block\nactive_gain=coefficient;\n@sample\nspl0*=active_gain;spl1*=active_gain;\n');invalid.write_text('@sample\nspl0=;\n')
+        startup=session.run([str(binary),str(valid),str(invalid),'--startup-close'])
+        if '"event":"startup_closed"' not in startup:raise ValueError('startup close completion missing')
+        report['startup_close']='pass'
         driver=session.start('driver',[str(binary),str(valid),str(invalid)],stdin=subprocess.PIPE)
         session.event('ready');session.send(driver,'transport');completion=session.event('completion','transport')
         if completion['terminal']!=0:raise ValueError('valid source did not publish')
@@ -200,6 +219,13 @@ def qualify(binary,backend,output,rate=48000):
                 session.wait(lambda:(output/'driver.stdout').read_bytes().count(b'JDSP_EVENT ')>before)
                 status=json.loads(next(line[11:] for line in reversed((output/'driver.stdout').read_text(errors='replace').splitlines()) if line.startswith('JDSP_EVENT ')))
                 if key=='clock.force-rate' and status.get('rate')!=str(value):raise ValueError('rate change did not reach DSP backend')
+                if key=='clock.force-quantum':
+                    nodes=json.loads(session.run(['pw-dump']))
+                    matches=[node['id'] for node in nodes if node.get('info',{}).get('props',{}).get('node.name')=='jdsp_validation_output']
+                    if len(matches)!=1:raise ValueError('private graph driver not uniquely identified for quantum observation')
+                    top=session.run(['pw-top','-b','-n','2'])
+                    status['effective_quantum']=require_quantum(top,matches[0],value)
+                    status['quantum_node_id']=matches[0]
                 result,window=capture_measurement(capture,rate,.5,phase_position)
                 name=key+'-'+str(value);(output/(name+'.f32')).write_bytes(window);report['stages'].append(dict(command=name,outcome=status,measurement=result))
                 print(backend,name,'measured',result['amplitudes'],flush=True)

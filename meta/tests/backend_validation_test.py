@@ -1,5 +1,7 @@
 import importlib.util
 import math
+import os
+from unittest.mock import patch
 from pathlib import Path
 import struct
 import tempfile
@@ -26,6 +28,17 @@ class BackendValidationTest(unittest.TestCase):
    result,raw=backend.capture_measurement(path,48000,.5,0)
    self.assertEqual(result["frames"],24000)
    self.assertEqual(len(raw),192000)
+ def test_inherited_backend_overrides_are_isolated(self):
+  with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"PIPEWIRE_RUNTIME_DIR":"/tmp/external", "PIPEWIRE_CONFIG_DIR":"/tmp/external-config", "PIPEWIRE_CONFIG_NAME":"external.conf", "PULSE_CLIENTCONFIG":"/tmp/external-pulse"}):
+   session=backend.Session(Path(tmp),"pipewire")
+   self.assertEqual(session.env["PIPEWIRE_RUNTIME_DIR"],str(session.private/"runtime"))
+   for key in ["PIPEWIRE_CONFIG_DIR","PIPEWIRE_CONFIG_NAME","PULSE_CLIENTCONFIG"]:
+    self.assertNotIn(key,session.env)
+ def test_quantum_requires_effective_node_observation(self):
+  top="S   ID  QUANT RATE NAME\nR 42 512 48000 jamesdsp_sink\nR 77 2048 48000 other\n"
+  self.assertEqual(backend.require_quantum(top,42,512),512)
+  for node,expected in [(42,2048),(99,512)]:
+   with self.assertRaises(ValueError):backend.require_quantum(top,node,expected)
  def test_endpoint_must_be_owned(self):
   with tempfile.TemporaryDirectory() as tmp:
    root=Path(tmp);owned=root/'runtime';owned.mkdir();backend.require_owned(owned,root)

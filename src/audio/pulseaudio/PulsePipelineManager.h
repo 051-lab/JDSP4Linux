@@ -2,6 +2,7 @@
 #define PULSEPIPELINEMANAGER_H
 
 #include <gst/gst.h>
+#include <atomic>
 #include <glibmm.h>
 #include <glib.h>
 #include <sigc++/connection.h>
@@ -67,6 +68,8 @@ public:
 private:
     PulseManager*       pm;
     GMainLoop*          loop;
+    std::atomic<bool>   stopRequested{false};
+    std::atomic<bool>   loopFinished{false};
 
     GstBus*             bus;
     guint               bus_watch_id;

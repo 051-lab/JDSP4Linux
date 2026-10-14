@@ -1,4 +1,6 @@
 #include <QApplication>
+#include <QAction>
+#include "widgets/consoleoutput.h"
 #include <QCryptographicHash>
 #include <QFile>
 #include <QInputDialog>
@@ -51,11 +53,57 @@ public:
 };
 struct Gate{QSemaphore entered,leave;std::atomic<bool> armed{true};};
 static void prepareBarrier(int phase,void *p){auto &g=*static_cast<Gate*>(p);if(phase==2 && g.armed.exchange(false)){g.entered.release();CHECK(g.leave.tryAcquire(1,5000));}}
+static void reviewRegressions(const QString &path,const QString &only){
+ const QByteArray valid="@init\ngain=.5;\n@sample\nspl0*=gain;spl1*=gain;\n";
+ if(only.isEmpty() || only=="console"){
+  TestService service;EELEditor editor;write(path,valid);editor.openNewScript(path);editor.attachHost(&service);
+  auto *console=editor.findChild<ConsoleOutput*>();auto *hl=editor.findChild<EELHighlighter*>();CHECK(console && hl);
+  QSignalSpy results(&service,&IAudioService::eelOwnedCompletion);
+  for(const auto &bad:{QByteArray("\xc0\xaf"),QByteArray("@sample\nspl0=1;\0x",18)}){
+   write(path,bad);int before=results.count();service.reload(path);until([&]{return results.count()==before+1;});
+   auto result=qvariant_cast<LiveprogCompletion>(results.last()[0]);CHECK(result.terminal==LiveprogCompletion::Failed);
+   CHECK(console->toPlainText().contains(QString::fromUtf8(result.diagnostic.message)));CHECK(hl->getErrorLine()==-1);
+  }
+  service.reload(path+".missing");until([&]{return results.count()==3;});
+  CHECK(console->toPlainText().contains("Cannot open EEL file"));
+  write(path,valid);editor.openNewScript(path);Gate g;JDSP_LiveprogSetPrepareBarrierForTests(service.dsp.liveprogAdapter,prepareBarrier,&g);
+  service.reload(path);CHECK(g.entered.tryAcquire(1,5000));editor.findChild<CodeEditor*>()->insertPlainText(" ");
+  g.leave.release();until([&]{return results.count()==4;});CHECK(console->toPlainText().contains("initialization took"));CHECK(hl->getErrorLine()==-1);
+  JDSP_LiveprogSetPrepareBarrierForTests(service.dsp.liveprogAdapter,nullptr,nullptr);
+ }
+ if(only.isEmpty() || only=="freeze"){
+  TestService first,second;write(path,valid);QSignalSpy a(&first,&IAudioService::eelOwnedCompletion),b(&second,&IAudioService::eelOwnedCompletion);
+  first.reload(path);second.reload(path);until([&]{return a.count()==1 && b.count()==1;});
+  auto *editor=new EELEditor;editor->attachHost(&first);auto *freeze=editor->findChild<QAction*>("actionFreeze");CHECK(freeze);
+  freeze->setChecked(true);QTest::qWait(50);first.audio(1);editor->attachHost(&second);QTest::qWait(50);first.audio(.5);QTest::qWait(50);second.audio(1);CHECK(freeze->isChecked());
+  editor->attachHost(&second);QTest::qWait(50);second.audio(1);editor->attachHost(nullptr);QTest::qWait(50);second.audio(.5);CHECK(!freeze->isEnabled());
+  editor->attachHost(&first);QTest::qWait(50);first.audio(1);editor->close();QTest::qWait(50);first.audio(.5);CHECK(!freeze->isChecked());
+  freeze->setChecked(true);QTest::qWait(50);first.audio(1);delete editor;QTest::qWait(50);first.audio(.5);
+ }
+ if(only.isEmpty() || only=="watch"){
+  TestService first,second;write(path,valid);QSignalSpy a(&first,&IAudioService::eelOwnedCompletion),b(&second,&IAudioService::eelOwnedCompletion);
+  first.reload(path);second.reload(path);until([&]{return a.count()==1 && b.count()==1;});
+  VariableWatchWidget watch;watch.attachHost(&first);watch.setWatching(true);auto *timer=watch.findChild<QTimer*>();auto *table=watch.findChild<QTableView*>("variableView");CHECK(timer && table);
+  until([&]{return table->model()->rowCount()>0;});watch.attachHost(&second);CHECK(timer->isActive());CHECK(table->model()->rowCount()==0);
+  until([&]{return table->model()->rowCount()>0;});watch.attachHost(&second);CHECK(timer->isActive());
+  watch.attachHost(nullptr);CHECK(!timer->isActive() && table->model()->rowCount()==0);watch.attachHost(&first);CHECK(timer->isActive());
+  until([&]{return table->model()->rowCount()>0;});
+  // Trigger one timeout deterministically; repeated attachment must not accumulate polls.
+  timer->setInterval(100000);QSignalSpy enumerated(&first,&IAudioService::eelVariablesEnumerated);
+  CHECK(QMetaObject::invokeMethod(timer,"timeout",Qt::DirectConnection));until([&]{return enumerated.count()>0;});QTest::qWait(30);CHECK(enumerated.count()==1);
+  auto *temporary=new TestService;watch.attachHost(temporary);CHECK(timer->isActive());delete temporary;CHECK(!timer->isActive() && table->model()->rowCount()==0);
+  watch.attachHost(&second);CHECK(timer->isActive());
+  watch.setWatching(false);watch.attachHost(&second);CHECK(!timer->isActive());
+ }
+}
 int main(int argc,char **argv){
  QApplication app(argc,argv);if(app.arguments().contains("--intentional-failure"))CHECK(false);
  QTemporaryDir dir;CHECK(dir.isValid());
  qputenv("XDG_CONFIG_HOME",dir.filePath("config").toUtf8());qputenv("XDG_CACHE_HOME",dir.filePath("cache").toUtf8());
  JamesDSPGlobalMemoryAllocation();
+ const QString regression=app.arguments().value(app.arguments().indexOf("--review-regression")+1);
+ reviewRegressions(dir.filePath("review.eel"),app.arguments().contains("--review-regression")?regression:QString());
+ if(app.arguments().contains("--review-regression"))return 0;
  const QString path=dir.filePath("source.eel"),other=dir.filePath("other.eel");
  const QByteArray valid="@sample\r\nspl0*=gain;spl1*=gain;\r\n@slider\r\nx=1;\r\n@init\r\ngain=.5;\r\n@block\r\nb=1;\r\n";
  write(path,valid);write(other,"@sample\nspl0=spl0;\n");

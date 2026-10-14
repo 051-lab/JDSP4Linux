@@ -138,7 +138,7 @@ def qualify(binary,backend,output,rate=48000):
     try:
         session.servers(rate)
         valid=session.private/'valid.eel';invalid=session.private/'invalid.eel'
-        valid.write_text('@init\ngain=.5;\n@slider\ncoefficient=gain;\n@block\nb=1;\n@sample\nspl0*=coefficient;spl1*=coefficient;\n');invalid.write_text('@sample\nspl0=;\n')
+        valid.write_text('@init\ngain=.5;\n@slider\ncoefficient=gain;\n@block\nactive_gain=coefficient;\n@sample\nspl0*=active_gain;spl1*=active_gain;\n');invalid.write_text('@sample\nspl0=;\n')
         driver=session.start('driver',[str(binary),str(valid),str(invalid)],stdin=subprocess.PIPE)
         session.event('ready');session.send(driver,'transport');completion=session.event('completion','transport')
         if completion['terminal']!=0:raise ValueError('valid source did not publish')

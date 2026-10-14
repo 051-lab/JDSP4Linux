@@ -2,6 +2,8 @@
 #define PULSEAUDIOSERVICE_H
 
 #include <memory>
+#include <vector>
+#include <sigc++/sigc++.h>
 
 #include "IAudioService.h"
 
@@ -35,6 +37,7 @@ private:
     PulseAppManager* appMgr;
     PulseAudioProcessingThread* apt;
 
+    std::vector<sigc::connection> sinkRetries;
     std::string last_sink_dev_name;
     std::map<uint32_t, mySinkInfo> sinks;
 

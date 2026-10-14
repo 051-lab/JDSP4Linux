@@ -46,8 +46,9 @@ PulseAudioService::PulseAudioService() : IAudioService()
         sinks[info->index] = *info;
 
         if (info->name == mgr.get()->getPulseManager()->server_info.default_sink_name) {
-            Glib::signal_timeout().connect_seconds_once(
-                        [=]() {
+            std::erase_if(sinkRetries, [](const auto &connection){return !connection.connected();});
+            sinkRetries.push_back(Glib::signal_timeout().connect_seconds(
+                        [=]() -> bool {
                 // checking if after 3 seconds this sink still is the default sink
                 if (info->name == mgr.get()->getPulseManager()->server_info.default_sink_name) {
                     auto current_info = mgr.get()->getPulseManager()->get_sink_info(info->name);
@@ -68,8 +69,9 @@ PulseAudioService::PulseAudioService() : IAudioService()
                         }
                     }
                 }
+                return false;
             },
-            3);
+            3));
         }
     });
 
@@ -91,6 +93,8 @@ PulseAudioService::~PulseAudioService()
     mgr.get()->terminateLoop();
     apt->wait();
     delete apt;
+    for(auto &retry:sinkRetries)retry.disconnect();
+    sinkRetries.clear();
     delete appMgr;
     appMgr = nullptr;
 

@@ -90,6 +90,12 @@ class EditorQualification(unittest.TestCase):
         make.write_text('CXXFLAGS = '+flags+'\nDEFINES =\nLFLAGS = -fsanitize=address,undefined\n')
         with self.assertRaises(ValueError):check_gui_flags(self.root,False,True)
 
+    def test_static_editor_archive_has_no_link_step(self):
+        flags='-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -fno-fast-math -fno-finite-math-only'
+        (self.root/'Makefile').write_text('CXXFLAGS = '+flags+'\nDEFINES =\n')
+        check_gui_flags(self.root,static_archive=True)
+        with self.assertRaises(ValueError):check_gui_flags(self.root)
+
     def good_report(self):
         native={'status':'pass','archives':[],'tests':[],'negative_controls':[], 'corpus_runs':[]}
         for mode in ('Debug','Release'):

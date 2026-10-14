@@ -48,7 +48,7 @@ def check_binary(path):
         raise ValueError('missing executable binary '+str(path))
 
 
-def check_gui_flags(build, hooks=False, assertions=False):
+def check_gui_flags(build, hooks=False, assertions=False, static_archive=False):
     lines = (build/'Makefile').read_text().splitlines()
     def field(name):
         return next((line for line in lines if line.startswith(name+' ')), '')
@@ -58,7 +58,7 @@ def check_gui_flags(build, hooks=False, assertions=False):
     for flag in FP.split():
         if flags.rfind(flag) < flags.rfind('-ffast-math'):
             raise ValueError('unsafe GUI floating point policy')
-    if '-fsanitize=address,undefined' not in link:
+    if not static_archive and '-fsanitize=address,undefined' not in link:
         raise ValueError('missing GUI sanitizer link policy')
     if ('-DJDSP_TEST_HOOKS' in definitions) != hooks:
         raise ValueError('GUI hook isolation mismatch')
@@ -125,10 +125,10 @@ def qualify(source_repo, output):
         build = Path.home()/'Workspace/build/jamesdsp-linux-editor-qualified'/('run-'+uuid.uuid4().hex)
         build.mkdir(parents=True,exist_ok=False); report['build_root']=str(build)
         editor = ROOT/'src/subprojects/EELEditor'
-        def compile_project(folder, project, args, hooks=False, assertions=False):
+        def compile_project(folder, project, args, hooks=False, assertions=False, static_archive=False):
             folder.mkdir(parents=True,exist_ok=False)
             evidence.run(['qmake6',project,*args],folder)
-            policy=check_gui_flags(folder,hooks,assertions)
+            policy=check_gui_flags(folder,hooks,assertions,static_archive)
             write_json(output/(folder.parent.name+'-'+folder.name+'-flags.json'),policy)
             evidence.run(['make','-j4'],folder)
         def execute(mode, target, binary, kind):
@@ -155,7 +155,7 @@ def qualify(source_repo, output):
                 if target=='editor':execute(mode,target,binary,'smoke')
                 print('built',mode,target,flush=True)
             lib=folder/'editor-library'
-            compile_project(lib,editor/'src/src.pro',args+['DEFINES+=EELEDITOR_TEST_HOOKS'])
+            compile_project(lib,editor/'src/src.pro',args+['DEFINES+=EELEDITOR_TEST_HOOKS'],static_archive=True)
             for target in ('workflow','host','mainwindow'):
                 project=ROOT/('src/eeleditor_mainwindow_test.pro' if target=='mainwindow' else 'src/tests/eeleditor_'+target+'_test.pro')
                 dest=folder/target

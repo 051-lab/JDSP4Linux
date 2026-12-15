@@ -2,3 +2,8 @@
 build/
 .idea/
 *.iml
+# Local qmake output and machine-specific WSLg launcher
+/.qmake.stash
+/Makefile
+/build-pulse/
+/scripts/jdsp-wslg.sh

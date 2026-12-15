@@ -1,0 +1,63 @@
+; JamesDSP owning-audio-driver extension association template.
+;
+; Componentized APO installation cannot associate a global third-party APO
+; with arbitrary playback endpoints. A test package derived from this file
+; must target a recoverable audio device owned for the experiment. Do not
+; substitute a daily-use OEM device without a complete recovery procedure.
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = Extension
+ClassGuid   = {e2f84ce7-8efa-411c-aa69-97454ca4cb57}
+ExtensionId = {9CF16719-4DDF-476B-95FD-F71CF495822E}
+Provider    = %Provider%
+CatalogFile = JamesDspAudioExtension.cat
+DriverVer   = 05/25/2026,0.0.1.0
+PnpLockdown = 1
+
+[Manufacturer]
+%Provider% = DeviceExtensions,NTamd64.10.0...22000
+
+[DeviceExtensions.NTamd64.10.0...22000]
+; Replace this with only the recoverable target audio-device hardware ID.
+%Extension.ComponentDesc% = DeviceExtension_Install,{{TARGET_AUDIO_DEVICE_HARDWARE_ID}}
+
+[DeviceExtension_Install]
+
+[DeviceExtension_Install.Components]
+AddComponent = JamesDspApo,,Apo_AddComponent
+
+[Apo_AddComponent]
+ComponentIDs = A4L&CID_JDSP_EFX
+Description  = "JamesDSP Community Endpoint Effects APO"
+
+[DeviceExtension_Install.Interfaces]
+; Steam Streaming Speakers exposes render topology interfaces named Topology.
+AddInterface = %KSCATEGORY_AUDIO%,%KSNAME_Topology%,RenderAssociation_Interface
+AddInterface = %KSCATEGORY_TOPOLOGY%,%KSNAME_Topology%,RenderAssociation_Interface
+
+[RenderAssociation_Interface]
+AddReg = RenderAssociation_AddReg
+
+[RenderAssociation_AddReg]
+; This association is valid only for a controlled endpoint whose original
+; EFX list is represented here in full. Materialization substitutes
+; COMPOSITE_EFX_CLSIDS below with
+; the existing composite values from a verified dry-run manifest, followed by
+; %JDSP_EFX_CLSID%. Never replace an existing PKEY_FX_EndpointEffectClsid.
+HKR,FX\0,%PKEY_FX_Association%,,%KSNODETYPE_ANY%
+HKR,FX\0,%PKEY_CompositeFX_EndpointEffectClsid%,0x00010000,{{COMPOSITE_EFX_CLSIDS}}
+HKR,FX\0,%PKEY_EFX_ProcessingModes_Supported_For_Streaming%,0x00010000,%AUDIO_SIGNALPROCESSINGMODE_DEFAULT%
+
+[Strings]
+Provider          = "Audio4Linux Community"
+Extension.ComponentDesc = "JamesDSP Experimental Audio Device Extension"
+JDSP_EFX_CLSID    = "{4CB4E385-CB8D-4E13-BED8-4846431CBB7D}"
+KSCATEGORY_AUDIO   = "{6994AD04-93EF-11D0-A3CC-00A0C9223196}"
+KSCATEGORY_TOPOLOGY = "{DDA54A40-1E4C-11D1-A050-405705C10000}"
+KSNAME_Topology   = "Topology"
+KSNODETYPE_ANY    = "{00000000-0000-0000-0000-000000000000}"
+PKEY_FX_Association = "{D04E05A6-594B-4FB6-A80D-01AF5EED7D1D},0"
+PKEY_CompositeFX_EndpointEffectClsid = "{D04E05A6-594B-4FB6-A80D-01AF5EED7D1D},15"
+PKEY_EFX_ProcessingModes_Supported_For_Streaming = "{D3993A3F-99C2-4402-B5EC-A92A0367664B},7"
+AUDIO_SIGNALPROCESSINGMODE_DEFAULT = "{C18E2F7E-933D-4965-B7D1-1EEF228D2AF3}"

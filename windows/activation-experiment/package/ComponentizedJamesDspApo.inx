@@ -1,0 +1,70 @@
+; JamesDSP componentized EFX APO package template.
+;
+; This is an INX source template, not a production-installable INF. It must
+; be completed, validated by the WDK, catalog-signed, and paired with an
+; owning audio-driver extension that creates the APO PNP child.
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = AudioProcessingObject
+ClassGuid   = {5989fce8-9cd0-467d-8a6a-5419e31529d4}
+Provider    = %Provider%
+CatalogFile = JamesDspApo.cat
+DriverVer   = 05/25/2026,0.0.1.0
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+Apo_CopyFiles  = 13
+
+[Manufacturer]
+%Provider% = ApoComponents,NTamd64.10.0...22000
+
+[ApoComponents.NTamd64.10.0...22000]
+; The selected-device experiment enumerates the AddComponent child as SWC.
+%Apo.ComponentDesc% = ApoComponent_Install,SWC\A4L&CID_JDSP_EFX
+
+[ApoComponent_Install]
+CopyFiles = Apo_CopyFiles
+AddReg    = Apo_AddReg
+
+[ApoComponent_Install.Services]
+AddService = , %SPSVCINST_ASSOCSERVICE%
+
+[Apo_CopyFiles]
+JamesDspApo.dll
+
+[Apo_AddReg]
+; In-process COM registration for the endpoint effects APO.
+HKR,Classes\CLSID\%JDSP_EFX_CLSID%,,,%Apo.FriendlyName%
+HKR,Classes\CLSID\%JDSP_EFX_CLSID%\InProcServer32,,0x00020000,%13%\JamesDspApo.dll
+HKR,Classes\CLSID\%JDSP_EFX_CLSID%\InProcServer32,ThreadingModel,,"Both"
+
+; Audio engine registration mirrors APO_REG_PROPERTIES in JamesDspApo.cpp.
+HKR,AudioEngine\AudioProcessingObjects\%JDSP_EFX_CLSID%,"FriendlyName",,%Apo.FriendlyName%
+HKR,AudioEngine\AudioProcessingObjects\%JDSP_EFX_CLSID%,"Copyright",,%Apo.Copyright%
+HKR,AudioEngine\AudioProcessingObjects\%JDSP_EFX_CLSID%,"MajorVersion",0x00010001,1
+HKR,AudioEngine\AudioProcessingObjects\%JDSP_EFX_CLSID%,"MinorVersion",0x00010001,0
+HKR,AudioEngine\AudioProcessingObjects\%JDSP_EFX_CLSID%,"Flags",0x00010001,15
+HKR,AudioEngine\AudioProcessingObjects\%JDSP_EFX_CLSID%,"MinInputConnections",0x00010001,1
+HKR,AudioEngine\AudioProcessingObjects\%JDSP_EFX_CLSID%,"MaxInputConnections",0x00010001,1
+HKR,AudioEngine\AudioProcessingObjects\%JDSP_EFX_CLSID%,"MinOutputConnections",0x00010001,1
+HKR,AudioEngine\AudioProcessingObjects\%JDSP_EFX_CLSID%,"MaxOutputConnections",0x00010001,1
+HKR,AudioEngine\AudioProcessingObjects\%JDSP_EFX_CLSID%,"MaxInstances",0x00010001,0xffffffff
+HKR,AudioEngine\AudioProcessingObjects\%JDSP_EFX_CLSID%,"NumAPOInterfaces",0x00010001,1
+HKR,AudioEngine\AudioProcessingObjects\%JDSP_EFX_CLSID%,"APOInterface0",,"{FD7F2B29-24D0-4B5C-B177-592C39F9CA10}"
+
+[SourceDisksFiles]
+JamesDspApo.dll = 1
+
+[SourceDisksNames]
+1 = %DiskName%
+
+[Strings]
+Provider         = "Audio4Linux Community"
+DiskName         = "JamesDSP APO Experimental Media"
+Apo.ComponentDesc = "JamesDSP Community Endpoint Effects APO"
+Apo.FriendlyName = "JamesDSP Community APO Spike"
+Apo.Copyright    = "GPL-compatible community research build"
+JDSP_EFX_CLSID  = "{4CB4E385-CB8D-4E13-BED8-4846431CBB7D}"
+SPSVCINST_ASSOCSERVICE = 0x00000002

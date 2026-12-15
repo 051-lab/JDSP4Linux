@@ -1,5 +1,5 @@
-#ifndef EELSTDOUTEXTENSION_H
-#define EELSTDOUTEXTENSION_H
+#ifndef PRINTFSTDOUTEXTENSION_H
+#define PRINTFSTDOUTEXTENSION_H
 
 typedef void (*stdOutHandler)(const char*, void*);
 
@@ -12,4 +12,4 @@ extern void __android_log_print(int severity, const char* tag, const char* msg, 
 #endif
     ;
 
-#endif // EELSTDOUTEXTENSION_H
+#endif // PRINTFSTDOUTEXTENSION_H

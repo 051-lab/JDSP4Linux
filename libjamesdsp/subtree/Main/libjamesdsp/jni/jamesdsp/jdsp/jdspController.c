@@ -3,9 +3,13 @@
 #include <string.h>
 #include <math.h>
 #include <time.h>
-#include <sys/time.h>
 #include <float.h>
+#if defined(_WIN32) || defined(WIN32)
+#include <windows.h>
+#else
+#include <sys/time.h>
 #include <unistd.h>
+#endif
 #include "Effects/eel2/dr_flac.h"
 #include "Effects/eel2/ns-eel.h"
 #include "jdsp_header.h"
@@ -60,7 +64,7 @@ int32_t clamp24_from_float(float f)
 }
 double crossPlatformCurTime(void)
 {
-#ifdef WIN32
+#if defined(_WIN32) || defined(WIN32)
 	DWORD t;
 
 	t = GetTickCount();
